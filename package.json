@@ -1,0 +1,48 @@
+{
+  "name": "family-scheduler",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "gen:secrets": "tsx scripts/gen-secrets.ts",
+    "seed:local": "tsx scripts/seed-local.ts",
+    "pdf:sample": "tsx scripts/render-sample.tsx",
+    "mcp:token": "tsx scripts/mcp-token.ts",
+    "system:dump": "tsx scripts/system-dump.ts",
+    "system:rotate-key": "tsx scripts/rotate-key.ts"
+  },
+  "dependencies": {
+    "@googleapis/calendar": "^20.2.0",
+    "@googleapis/drive": "^28.0.0",
+    "@googleapis/sheets": "^18.3.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@react-pdf/renderer": "^4.9.2",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.0",
+    "google-auth-library": "^11.4.0",
+    "iron-session": "^9.1.1",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@expo-google-fonts/inter": "^0.4.3",
+    "@expo-google-fonts/space-grotesk": "^0.4.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.9"
+  }
+}

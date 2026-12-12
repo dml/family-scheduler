@@ -1,0 +1,133 @@
+import { randomUUID } from 'node:crypto';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import type { CalEvent, ISODate, Item, Lesson, LongTask, Question, Template } from '../domain/types';
+import type { NewItem, PersonalDataSource, PersonalWeekRaw } from './personal';
+
+/** Development stand-in for a person's Google task sheet + calendars: .data/people/<userId>.json */
+interface PersonFile {
+  lessons: Lesson[];
+  templates: Template[];
+  items: Item[];
+  questions: Question[];
+  longTasks: LongTask[];
+  events: CalEvent[];
+}
+
+const EMPTY: PersonFile = { lessons: [], templates: [], items: [], questions: [], longTasks: [], events: [] };
+
+export class LocalPersonalData implements PersonalDataSource {
+  constructor(private dir = path.join(process.cwd(), '.data', 'people')) {}
+
+  private file(userId: string) {
+    if (!/^[\w-]+$/.test(userId)) throw new Error('Bad user id');
+    return path.join(this.dir, `${userId}.json`);
+  }
+  async load(userId: string): Promise<PersonFile> {
+    try {
+      return { ...EMPTY, ...JSON.parse(await fs.readFile(this.file(userId), 'utf8')) };
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return structuredClone(EMPTY);
+      throw err;
+    }
+  }
+  async save(userId: string, data: PersonFile) {
+    await fs.mkdir(this.dir, { recursive: true });
+    await fs.writeFile(this.file(userId), JSON.stringify(data, null, 2));
+  }
+  private async mutate<T>(userId: string, fn: (d: PersonFile) => T): Promise<T> {
+    const d = await this.load(userId);
+    const out = fn(d);
+    await this.save(userId, d);
+    return out;
+  }
+
+  async ensureTaskSheet(userId: string) {
+    const d = await this.load(userId);
+    await this.save(userId, d);
+    return this.file(userId);
+  }
+
+  async readWeek(userId: string, dates: ISODate[]): Promise<PersonalWeekRaw> {
+    const d = await this.load(userId);
+    const first = dates[0];
+    const last = dates[dates.length - 1];
+    const inWeek = (date: ISODate) => date >= first && date <= last;
+    return {
+      lessons: d.lessons,
+      templates: d.templates,
+      items: d.items.filter((i) => inWeek(i.date)),
+      questions: d.questions.filter((q) => inWeek(q.date)),
+      longTasks: d.longTasks.filter((t) => t.startDate <= last && t.dueDate >= first),
+      events: d.events.filter((e) => (e.allDay ? e.date <= last && (e.endDate ?? e.date) >= first : inWeek(e.date))),
+    };
+  }
+
+  addItem(userId: string, item: NewItem) {
+    return this.mutate(userId, (d) => {
+      const it: Item = { id: randomUUID(), done: false, ...item };
+      d.items.push(it);
+      return it;
+    });
+  }
+  saveItem(userId: string, item: Item) {
+    return this.mutate(userId, (d) => {
+      const i = d.items.findIndex((x) => x.id === item.id);
+      if (i >= 0) d.items[i] = item;
+      else d.items.push(item);
+      return item;
+    });
+  }
+  addTemplate(userId: string, t: Omit<Template, 'id'>) {
+    return this.mutate(userId, (d) => {
+      const tpl = { id: randomUUID(), ...t };
+      d.templates.push(tpl);
+      return tpl;
+    });
+  }
+  setTimetable(userId: string, lessons: Lesson[]) {
+    return this.mutate(userId, (d) => {
+      d.lessons = lessons;
+    });
+  }
+  addQuestion(userId: string, q: Omit<Question, 'id'>) {
+    return this.mutate(userId, (d) => {
+      const out = { id: randomUUID(), ...q };
+      d.questions.push(out);
+      return out;
+    });
+  }
+  saveQuestion(userId: string, q: Question) {
+    return this.mutate(userId, (d) => {
+      const i = d.questions.findIndex((x) => x.id === q.id);
+      if (i < 0) throw new Error(`Question ${q.id} not found`);
+      d.questions[i] = q;
+      return q;
+    });
+  }
+  addLongTask(userId: string, t: Omit<LongTask, 'id' | 'done'>) {
+    return this.mutate(userId, (d) => {
+      const out: LongTask = { id: randomUUID(), done: false, ...t };
+      d.longTasks.push(out);
+      return out;
+    });
+  }
+  saveLongTask(userId: string, t: LongTask) {
+    return this.mutate(userId, (d) => {
+      const i = d.longTasks.findIndex((x) => x.id === t.id);
+      if (i < 0) throw new Error(`Long task ${t.id} not found`);
+      d.longTasks[i] = t;
+      return t;
+    });
+  }
+  addEvent(userId: string, e: Omit<CalEvent, 'id' | 'calendarId'>) {
+    return this.mutate(userId, (d) => {
+      const out: CalEvent = { id: randomUUID(), calendarId: 'local', ...e };
+      d.events.push(out);
+      return out;
+    });
+  }
+  async listCalendars() {
+    return [{ id: 'local', name: 'Kalendarz lokalny (dev)', primary: true }];
+  }
+}

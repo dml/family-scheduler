@@ -1,0 +1,49 @@
+/* Minimal styles for the starter. Replace freely; the printed sheet is styled in src/lib/pdf. */
+:root {
+  --ink: #111827;
+  --muted: #4b5563;
+  --rule: #b8bfc9;
+  --soft: #f3f4f6;
+  --accent: #1d4ed8;
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff; }
+main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 64px; }
+main.narrow { max-width: 440px; }
+h1 { font-size: 28px; margin: 0 0 16px; }
+h2 { font-size: 18px; margin: 24px 0 8px; }
+a { color: var(--accent); }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
+input, select { font: inherit; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; color: var(--ink); min-height: 44px; }
+button, .button { font: inherit; min-height: 44px; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--rule); background: #fff; color: var(--ink); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+button.primary, .button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: 0.6; cursor: default; }
+.error { color: #b91c1c; }
+.muted { color: var(--muted); }
+.card { border: 1px solid var(--rule); border-radius: 10px; padding: 16px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e5e7eb; font-size: 14px; }
+
+/* week grid (web) */
+.week { border: 1px solid var(--rule); border-radius: 8px; overflow-x: auto; }
+.week-head, .week-body { display: grid; grid-template-columns: 52px repeat(7, minmax(120px, 1fr)); min-width: 900px; }
+.week-head > div { padding: 6px 8px; background: var(--soft); border-left: 1px solid var(--rule); font-weight: 700; font-size: 14px; }
+.week-head > div:first-child { border-left: 0; }
+.week-body { position: relative; }
+.axis { position: relative; }
+.axis span { position: absolute; right: 6px; font-size: 12px; color: var(--muted); }
+.day { position: relative; border-left: 1px solid var(--rule); }
+.day.weekend { background: #f6f7f9; }
+.hourline { position: absolute; left: 52px; right: 0; border-top: 1px solid #e3e6ea; z-index: 1; }
+.block { position: absolute; left: 3px; right: 3px; z-index: 2; border-radius: 4px; padding: 1px 5px; font-size: 12px; line-height: 14px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+.block.lesson { background: #eceff3; border: 1px solid var(--rule); }
+.block.event { border: 1.5px solid var(--accent); }
+.block.todo { background: #fff; border: 1.5px dashed #374151; }
+.block.done { opacity: 0.55; text-decoration: line-through; }
+.block form { position: absolute; inset: 0; }
+.block form button { all: unset; position: absolute; inset: 0; cursor: pointer; }
+.list { margin: 0; padding-left: 18px; }

@@ -1,0 +1,107 @@
+# Family Scheduler — specification
+
+Source of truth for behaviour. The architecture discussion lives in the "Family Scheduler: architecture sketch" doc; the approved print mockup is the "Family Scheduler weekly sheet" design canvas. Where they disagree, this file wins.
+
+## 1. Family and roles
+
+| Name | Google account | Role |
+| --- | --- | --- |
+| Dima | dmitry.larkin@gmail.com | admin |
+| Toma | toskana1882@gmail.com | admin |
+| Jegor | jegor.larkin@gmail.com | kid |
+| Ania | none yet — invited once she has one | kid |
+
+| Actor | Can do |
+| --- | --- |
+| Admin | Own calendars and to-dos; manage everyone's weeks; approve kids' suggestions; undo ticks; adjust points; invite members; set timetables |
+| Kid | Own calendars and to-dos; see both kids' weeks (not admins'); tick own items (points count at once); add events to own calendar (no approval); suggest to-dos (admin approves) |
+| Claude Code via MCP | An admin's powers, as the admin who owns the MCP token |
+
+Rules live in `src/lib/services/permissions.ts`.
+
+## 2. Login and first login
+
+- Login is **Apple passkeys only** (WebAuthn, discoverable credentials, Face ID / Touch ID). No passwords, no Google sign-in for identity.
+- First admin: `/setup` with `SETUP_CODE`, only while no active admin exists.
+- Everyone else: an admin creates an invite (`/admin`) → the person opens `/invite/<code>` on their own device → creates a passkey → connects Google → picks calendars.
+  1. Invite link (one-time, 72 h; only its SHA-256 is stored).
+  2. Passkey registration.
+  3. "Połącz konto Google": OAuth with `calendar` and `drive.file` scopes, offline access.
+  4. The app creates the person's "Family Scheduler – <name>" spreadsheet in their Drive.
+  5. The person picks which existing calendars are shown, and one calendar new events are written to.
+- Sessions: encrypted cookie, 30 days. No session table.
+- Kids should register on their own devices / Apple accounts (a passkey made on a parent's iPad lands in the parent's iCloud Keychain).
+
+## 3. Data
+
+### Personal (each person's Google account, readable by them)
+- **Calendars**: their existing Google calendars; the app reads the chosen ones and writes new events to the chosen write calendar. Kids' events go straight on.
+- **Task sheet** "Family Scheduler – <name>", tabs with a header row:
+
+| Tab | Columns |
+| --- | --- |
+| Templates | id, title, weekdays (1=Mon…7=Sun, comma-separated), start, end |
+| Lessons | weekday, slot, start, end, subject |
+| Items | id, kind (duty/homework/task), title, date, start, end, due, templateId, done, doneBy, doneAt |
+| Questions | id, date, text, answer, answeredBy |
+| LongTasks | id, title, startDate, dueDate, done |
+
+Recurring duties are expanded per week from Templates; an instance (`tpl:<templateId>:<date>`) is saved to Items the first time it is ticked.
+
+### System sheet "Family Scheduler – System" (Dima's Drive, shared with Toma and the service account)
+Tabs are neutral (`t1`…`t7`); every row is ONE encrypted cell.
+
+| Logical tab | Holds |
+| --- | --- |
+| users | id, name, role, status (invited/active), color |
+| invites | codeHash, userId, expiresAt, usedAt |
+| passkeys | credentialId, userId, publicKey, counter, transports |
+| googleLinks | googleEmail, refreshToken, readCalendarIds, writeCalendarId, taskSheetId |
+| points | append-only, hash-chained ledger: delta, reason, itemRef, by, at, prev, hash |
+| approvals | todo suggestions and ticks made outside the app, waiting for an admin |
+| config | point values (`points:<templateId or itemId>`), MCP token hash and owner, settings |
+
+### Encryption
+- One random 256-bit key (`APP_ENCRYPTION_KEY`, Amplify secret; a copy in a password manager). AES-256-GCM, fresh IV per write.
+- Cell = `base64(version | iv | tag | ciphertext)`; the logical tab name is GCM associated data.
+- Rotation: old keys in `APP_ENCRYPTION_OLD_KEYS`, then `npm run system:rotate-key`.
+- Invite codes and the MCP token are stored as SHA-256 hashes inside encrypted records.
+- Losing the key loses only system data: calendars and task sheets survive; people re-register passkeys and reconnect Google.
+
+## 4. Points
+- Running balance across weeks, online only — **never printed**.
+- A kid's tick counts at once; admins can undo (a negative ledger entry). Admins' own items carry no points.
+- Rewards are handled outside the app.
+- Point values live in the system sheet config, so kids cannot change them in their own sheet.
+- Ticks made directly in a task sheet outside the app become approvals (not built yet — see TASKS).
+
+## 5. Weekly sheet (print)
+
+Two-page landscape A4 PDF per kid per week, 5 mm margins, no points, Polish. Page 1:
+1. **Header**: one line — name, "Tydzień 51 · 14–20 grudnia 2026".
+2. **Week calendar**: hour axis 7:00–20:30, seven day columns (weekend tinted). Every item is a block at its real time and length, so gaps show breaks.
+   - Lessons: grey, subject only. Events: kid's accent color (light tint + border). To-dos: dashed outline, crossed out with a pencil.
+   - Blocks ≥ 45 min (and tall enough) show "start–end" then the title; shorter blocks show "start title" on one line.
+   - Items outside the range are clamped to the edge (`clipped: true`).
+3. **Questions of the day**: P1, P2… under their day (numbered in date order), "odpowiedź zapisz na stronie 2".
+4. **Long tasks (Gantt)**: bars across the days each task covers, "od 10.12 do 23.12", ← → when it continues beyond the week; nearest due date first, max 4 rows, then "+N więcej w aplikacji". All-day and multi-day calendar events also appear here.
+
+Page 2 (and more if > 5 questions): one box per question (label, day, question, "Kto odpowiedział:", "Odpowiedź:" + lines), plus a notes box on the last page.
+
+Reference renders: `docs/print-reference-page1.png`, `docs/print-reference-page2.png`.
+
+Implementation: `buildSheetModel()` (unit-free fractions) → `WeeklySheet.tsx` (points) and `/week` (px). Check with `npm run pdf:sample`.
+
+## 6. MCP (Claude Code)
+`POST /api/mcp`, stateless Streamable HTTP, `Authorization: Bearer <token>` (created with `npm run mcp:token`).
+Tools: `list_people`, `get_week`, `add_item`, `add_recurring_duty`, `set_timetable`, `add_question`, `add_long_task`, `add_event`, `complete_item`, `undo_tick`, `list_suggestions`, `approve_suggestion`, `adjust_points`, `get_pdf_link` (24 h signed link).
+
+## 7. Hosting and secrets
+- AWS Amplify Hosting (SSR). `amplify.yml` writes the server's env vars into `.env.production` at build time (Amplify does not pass them at runtime).
+- Google Cloud: OAuth client (Web), consent screen **In production** (unverified is fine; Testing mode expires refresh tokens after 7 days), service account for the system sheet.
+- Local development: `DATA_BACKEND=local` keeps the same encrypted cells in `.data/system.json` and personal data in `.data/people/*.json`.
+
+## 8. Open questions
+- How to show an item outside 7:00–20:30 beyond clamping (currently clamped and flagged).
+- Rule for weeks with more long tasks than fit (currently 4 + "+N więcej").
+- Whether kids may see admins' weeks (currently no).

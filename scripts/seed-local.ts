@@ -1,0 +1,42 @@
+/**
+ * Local development only (DATA_BACKEND=local): adds the family and Jegor's sample week to .data/.
+ * Users are created as "invited"; open the printed invite links to register passkeys.
+ *   npm run seed:local
+ */
+import { LocalPersonalData } from '../src/lib/data/localPersonal';
+import { samplePointValues, sampleEvents, sampleItems, sampleLessons, sampleLongTasks, sampleQuestions, sampleTemplates } from '../src/lib/domain/sample';
+import { loadEnv, services } from './_env';
+
+const e = loadEnv();
+if (e.DATA_BACKEND !== 'local') {
+  console.error('seed:local only runs with DATA_BACKEND=local');
+  process.exit(1);
+}
+const { repo } = services();
+const personal = new LocalPersonalData();
+
+const family = [
+  { name: 'Dima', role: 'admin' as const },
+  { name: 'Toma', role: 'admin' as const },
+  { name: 'Jegor', role: 'kid' as const },
+  { name: 'Ania', role: 'kid' as const },
+];
+
+const existing = await repo.listUsers();
+for (const f of family) {
+  const user = existing.find((u) => u.name === f.name) ?? (await repo.createUser(f));
+  const code = await repo.createInvite(user.id);
+  console.log(`${f.name.padEnd(6)} ${f.role.padEnd(5)} ${e.APP_URL}/invite/${code}`);
+  if (f.name === 'Jegor') {
+    const data = await personal.load(user.id);
+    data.lessons = sampleLessons;
+    data.templates = sampleTemplates;
+    data.items = sampleItems;
+    data.events = sampleEvents;
+    data.questions = sampleQuestions;
+    data.longTasks = sampleLongTasks;
+    await personal.save(user.id, data);
+    for (const [ref, pts] of Object.entries(samplePointValues)) await repo.setConfig(`points:${ref}`, pts);
+  }
+}
+console.log('\nSample week: 2026-W51 (open /week?week=2026-W51 after signing in).');
