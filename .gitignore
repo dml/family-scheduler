@@ -11,3 +11,4 @@ next-env.d.ts
 .env.production
 *.pem
 service-account*.json
+/.amplify/
