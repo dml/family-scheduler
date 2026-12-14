@@ -43,7 +43,7 @@ Status at hand-over: everything marked ✅ exists and was smoke-tested locally (
 2. Cache Google reads per request/week (Sheets quota ~60 reads/min/user) and batch the five tab reads with `values.batchGet`.
 3. Short one-line blocks in the PDF sit slightly low; tune vertical centering. Decide the out-of-range and long-task overflow rules (SPEC § 8).
 4. Web `/week`: phone layout (day-by-day view), print button per kid, today highlight.
-5. Admin page: rotate MCP token from the UI; show which Google account each person connected.
+5. ✅ Admin page: rotate MCP token from the UI. Still to do: show which Google account each person connected.
 6. Accessibility pass (labels, focus, contrast) and Polish copy review.
 7. Google OAuth verification submitted / approved (public `/` and `/privacy` pages and narrow scopes are in place; see SETUP).
 8. Optional: self-hosting on the mini PC (Docker Compose, `next start`, Caddy) — the code is already portable.

@@ -102,7 +102,7 @@ Reference renders: `docs/print-reference-page1.png`, `docs/print-reference-page2
 Implementation: `buildSheetModel()` (unit-free fractions) → `WeeklySheet.tsx` (points) and `/week` (px). Check with `npm run pdf:sample`.
 
 ## 6. MCP (Claude Code)
-`POST /api/mcp`, stateless Streamable HTTP, `Authorization: Bearer <token>` (created with `npm run mcp:token`).
+`POST /api/mcp`, stateless Streamable HTTP, `Authorization: Bearer <token>`, created on `/admin` ("Nowy token MCP", shown once for 5 minutes) or with `npm run mcp:token`. One token at a time; a new one replaces the old.
 Tools: `list_people`, `get_week`, `add_item`, `add_recurring_duty`, `set_timetable`, `add_question`, `add_long_task`, `add_event`, `list_events`, `delete_event`, `complete_item`, `undo_tick`, `list_suggestions`, `approve_suggestion`, `adjust_points`, `get_pdf_link` (24 h signed link), `list_family_events`, `check_conflicts`, `add_family_event`, `update_family_event`, `delete_family_event`. `add_event` and the family tools return conflicts instead of writing unless `force: true`.
 - Events take an optional `repeat: { weekdays, until }` (weekly, at most a year): Google stores an RRULE series and the app reads it back as occurrences; the conflict check covers every occurrence. Deleting an occurrence (`delete_event` with its id) cancels only that one.
 - Travel time is part of the event: it starts earlier by the travel time and the title says so (e.g. "Skatepark (w tym 30 min dojazdu)").

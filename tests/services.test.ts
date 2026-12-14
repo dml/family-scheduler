@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { parseKeyRing } from '@/lib/crypto/cells';
+import { parseKeyRing, sha256Hex } from '@/lib/crypto/cells';
 import { LocalPersonalData } from '@/lib/data/localPersonal';
 import { WeekService } from '@/lib/services/weekService';
 import { Repo, type User } from '@/lib/system/repo';
@@ -127,5 +127,16 @@ describe('family calendar', () => {
     const res = await weeks.checkConflicts(dima, [ania.id], { title: 'x', date: '2026-12-20', start: '10:00', end: '11:00' });
     expect(res.conflicts.map((c) => c.title)).toEqual(['Urlop']);
     expect((await weeks.getWeek(dima, ania.id, WEEK)).events).toHaveLength(1);
+  });
+});
+
+describe('MCP token', () => {
+  it('stores only the hash, and a new token replaces the old one', async () => {
+    const first = await repo.createMcpToken(dima.id);
+    const second = await repo.createMcpToken(dima.id);
+    expect(second).not.toBe(first);
+    expect(await repo.getConfig('mcp:tokenHash')).toBe(sha256Hex(second));
+    expect(await repo.getConfig('mcp:actorId')).toBe(dima.id);
+    expect(JSON.stringify(rows)).not.toContain(second);
   });
 });

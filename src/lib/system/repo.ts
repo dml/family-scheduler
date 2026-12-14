@@ -194,6 +194,13 @@ export class Repo {
     if (row) await this.store.update('config', row.index, { key, value });
     else await this.store.insert<ConfigEntry>('config', { key, value });
   }
+  /** Creates (or replaces) the MCP bearer token for this admin; only its hash is stored. Returns the token to show once. */
+  async createMcpToken(adminId: string): Promise<string> {
+    const token = randomSecret(32);
+    await this.setConfig('mcp:tokenHash', sha256Hex(token));
+    await this.setConfig('mcp:actorId', adminId);
+    return token;
+  }
   /** Point values live here (keyed by template or item ID) so kids cannot edit them in their own sheet. */
   async pointValue(ref: string): Promise<number> {
     return (await this.getConfig<number>(`points:${ref}`)) ?? 0;

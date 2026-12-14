@@ -3,7 +3,6 @@
  *   npm run mcp:token -- --admin Dima
  * Only the token's SHA-256 is stored (encrypted, in the system sheet config tab).
  */
-import { randomSecret, sha256Hex } from '../src/lib/crypto/cells';
 import { arg, loadEnv, services } from './_env';
 
 const e = loadEnv();
@@ -15,9 +14,7 @@ if (!admin) {
   console.error(adminName ? `No active admin named "${adminName}".` : 'No active admin yet: register the first admin at /setup.');
   process.exit(1);
 }
-const token = randomSecret(32);
-await repo.setConfig('mcp:tokenHash', sha256Hex(token));
-await repo.setConfig('mcp:actorId', admin.id);
+const token = await repo.createMcpToken(admin.id);
 console.log(`MCP token for ${admin.name} (shown once):\n\n  ${token}\n`);
 console.log('Add it to Claude Code:\n');
 console.log(`  claude mcp add --transport http family-scheduler ${e.APP_URL}/api/mcp --header "Authorization: Bearer ${token}"\n`);

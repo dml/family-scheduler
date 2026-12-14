@@ -53,6 +53,15 @@ async function chooseFamilyCalendar(formData: FormData) {
   revalidatePath('/admin');
 }
 
+/** Replaces the MCP token (owned by this admin) and shows it once, like invite links. */
+async function newMcpToken() {
+  'use server';
+  const actor = await requireAdmin();
+  const token = await getServices().repo.createMcpToken(actor.id);
+  (await cookies()).set('fs_mcp', token, { httpOnly: true, sameSite: 'lax', secure: env().APP_URL.startsWith('https://'), maxAge: 300, path: '/admin' });
+  revalidatePath('/admin');
+}
+
 export default async function AdminPage() {
   const actor = await requireAdmin();
   const { repo, personal, weeks } = getServices();
@@ -64,6 +73,9 @@ export default async function AdminPage() {
   const flash = (await cookies()).get('fs_invite')?.value;
   const fresh = flash ? (JSON.parse(flash) as { userId: string; link: string }) : undefined;
   const ledgerBreak = await repo.verifyLedger();
+  const mcpToken = (await cookies()).get('fs_mcp')?.value;
+  const mcpOwnerId = await repo.getConfig<string>('mcp:actorId');
+  const mcpOwner = users.find((u) => u.id === mcpOwnerId);
 
   return (
     <main className="stack">
@@ -154,7 +166,19 @@ export default async function AdminPage() {
         <p className={ledgerBreak === -1 ? 'muted' : 'error'}>
           {ledgerBreak === -1 ? 'Dziennik punktów jest spójny.' : `Dziennik punktów został zmieniony (wpis nr ${ledgerBreak + 1}).`}
         </p>
-        <p className="muted">Token MCP dla Claude Code tworzy się poleceniem <code>npm run mcp:token</code>.</p>
+        <h3>Token MCP (Claude)</h3>
+        <p className="muted">
+          {mcpOwner ? `Aktywny token należy do: ${mcpOwner.name}. Nowy token unieważnia poprzedni.` : 'Brak tokenu.'} Adres serwera: <code>{env().APP_URL}/api/mcp</code>
+        </p>
+        {mcpToken ? (
+          <p>
+            Skopiuj teraz — pokazujemy go tylko przez 5 minut:<br />
+            <code style={{ wordBreak: 'break-all' }}>{mcpToken}</code>
+          </p>
+        ) : null}
+        <form action={newMcpToken}>
+          <button type="submit">Nowy token MCP</button>
+        </form>
       </section>
     </main>
   );
