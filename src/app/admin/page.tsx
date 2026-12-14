@@ -62,6 +62,15 @@ async function newMcpToken() {
   revalidatePath('/admin');
 }
 
+/** Standard `mcpServers` JSON: remote HTTP with a bearer header, or (stdio-only clients) bridged through mcp-remote. */
+function mcpConfig(token: string, stdio: boolean): string {
+  const url = `${env().APP_URL}/api/mcp`;
+  const server = stdio
+    ? { command: 'npx', args: ['-y', 'mcp-remote@0.17.2', url, '--header', 'Authorization:${AUTH_HEADER}'], env: { AUTH_HEADER: `Bearer ${token}` } }
+    : { type: 'http', url, headers: { Authorization: `Bearer ${token}` } };
+  return JSON.stringify({ mcpServers: { 'family-scheduler': server } }, null, 2);
+}
+
 export default async function AdminPage() {
   const actor = await requireAdmin();
   const { repo, personal, weeks } = getServices();
@@ -175,6 +184,14 @@ export default async function AdminPage() {
             Skopiuj teraz — pokazujemy go tylko przez 5 minut:<br />
             <code style={{ wordBreak: 'break-all' }}>{mcpToken}</code>
           </p>
+        ) : null}
+        {mcpToken ? (
+          <>
+            <p className="muted">Konfiguracja dla klientów MCP z HTTP (Claude Code, Cursor, VS Code i inne):</p>
+            <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{mcpConfig(mcpToken, false)}</pre>
+            <p className="muted">Dla klientów uruchamiających tylko lokalne programy (Claude Desktop):</p>
+            <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{mcpConfig(mcpToken, true)}</pre>
+          </>
         ) : null}
         <form action={newMcpToken}>
           <button type="submit">Nowy token MCP</button>
