@@ -12,7 +12,8 @@ With `DATA_BACKEND=local` there is no Google: `/login` has a "sign in as" picker
 
 ## Google Cloud (production data)
 1. Create a Google Cloud project; enable **Google Calendar API**, **Google Sheets API** and **Google Drive API**.
-2. **OAuth consent screen**: External, app name "Family Scheduler", add scopes `openid`, `email`, `.../auth/calendar`, `.../auth/drive.file`.
+2. **OAuth consent screen** (Google Auth Platform): External, app name "Family Scheduler", homepage `https://family.larkin.link/`, privacy policy `https://family.larkin.link/privacy`, authorized domain `larkin.link`; scopes `openid`, `email`, `.../auth/calendar.calendarlist.readonly`, `.../auth/calendar.events`, `.../auth/drive.file`.
+   - To remove the "Google hasn't verified this app" screen: verify `larkin.link` in Google Search Console (DNS TXT record at Cloudflare), let the brand check pass, then in **Verification Center** submit sensitive-scope verification with a justification per scope and an unlisted YouTube demo video (English consent screen, client ID visible in the address bar, each feature shown). Review takes up to ~10 days.
    Set publishing status to **In production** (no verification needed for a family). In "Testing" mode refresh tokens with these scopes expire after 7 days. Family members will see an "unverified app" warning once, when connecting.
 3. **OAuth client** (Web application): authorized redirect URIs `http://localhost:3000/api/google/callback` and `https://<your-domain>/api/google/callback`. Put the ID and secret in `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
 4. **Service account** (no roles needed): create a JSON key, then `base64 -i key.json | tr -d '\n'` → `GOOGLE_SERVICE_ACCOUNT_JSON_B64`. Delete the key file afterwards.

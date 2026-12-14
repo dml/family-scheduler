@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { redirect } from 'next/navigation';
+import { GoogleG } from '@/components/GoogleSignIn';
 import { getSession } from '@/lib/auth/session';
 import { env } from '@/lib/env';
 import { getServices } from '@/lib/server';
@@ -37,7 +38,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
       <form action={start} className="stack">
         <label>Imię<input name="name" required autoComplete="given-name" /></label>
         <label>Kod konfiguracji<input name="setupCode" type="password" required autoComplete="off" /></label>
-        <button className="primary" type="submit">Dalej: zaloguj przez Google</button>
+        <button className="gsi" type="submit"><GoogleG /> Dalej: zaloguj się przez Google</button>
       </form>
     </main>
   );

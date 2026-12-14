@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { GoogleSignIn } from '@/components/GoogleSignIn';
 import { getSession } from '@/lib/auth/session';
 import { env } from '@/lib/env';
 import { getServices } from '@/lib/server';
@@ -27,7 +28,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <main className="narrow stack">
       <h1>Family Scheduler</h1>
       {error ? <p className="error" role="alert">{error}</p> : null}
-      <a className="button primary" href="/api/google/connect">Zaloguj przez Google</a>
+      <GoogleSignIn />
       <p className="muted">Pierwszy raz? Otwórz link z zaproszeniem od rodzica i zaloguj się swoim kontem Google.</p>
       {local ? (
         <form action={devLogin} className="row">
@@ -41,6 +42,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <button type="submit">Wejdź</button>
         </form>
       ) : null}
+      <p className="muted"><a href="/">O aplikacji</a> · <a href="/privacy">Polityka prywatności</a></p>
     </main>
   );
 }

@@ -5,12 +5,20 @@ import { env } from '../env';
  * Per-person Google connection. Each family member connects their own account once;
  * the refresh token is stored encrypted in the system sheet (GoogleLink.refreshToken).
  *
- * Scopes: Calendar (read the calendars they pick, write events) and drive.file
- * (only files this app creates, i.e. their task sheet). Calendar is a "sensitive" scope:
- * keep the Google Cloud app "In production" (unverified is fine for family use) or
- * refresh tokens expire after 7 days. See docs/SETUP.md.
+ * Scopes, kept as narrow as the features allow (Google verification asks for least privilege):
+ * - calendar.calendarlist.readonly: list the person's calendars so they can pick which to show;
+ * - calendar.events: read events of the chosen calendars, add events, manage family events with guests;
+ * - drive.file: only files this app creates, i.e. their task sheet.
+ * calendar.events is "sensitive": keep the Google Cloud app "In production" (refresh tokens expire
+ * after 7 days in Testing). Removing the "unverified app" screen needs Google's verification: docs/SETUP.md.
  */
-export const GOOGLE_SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/calendar', 'https://www.googleapis.com/auth/drive.file'];
+export const GOOGLE_SCOPES = [
+  'openid',
+  'email',
+  'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
+  'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/drive.file',
+];
 
 function redirectUri() {
   return `${env().APP_URL}/api/google/callback`;

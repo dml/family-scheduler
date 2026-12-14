@@ -21,7 +21,8 @@ Rules live in `src/lib/services/permissions.ts`.
 
 ## 2. Login and first login
 
-- Login is **Google only** ("Zaloguj przez Google"): one OAuth sign-in both identifies the person (verified email from the ID token) and grants the `calendar` + `drive.file` scopes with offline access. No passwords, no passkeys.
+- Login is **Google only** ("Zaloguj przez Google"): one OAuth sign-in both identifies the person (verified email from the ID token) and grants `calendar.calendarlist.readonly` (pick calendars), `calendar.events` (read/write events) and `drive.file` (the task sheet) with offline access — the narrowest set the features need. No passwords, no passkeys.
+- Public pages (no login): `/` describes the app (signed-in people go to `/week`) and `/privacy` is the privacy policy; both are required for Google's OAuth verification, which removes the "unverified app" screen.
 - A Google account signs in as the family member whose `googleLinks.googleEmail` matches it (case-insensitive). Unknown accounts are refused — the family is invite-only. Rules: `src/lib/auth/googleLogin.ts`.
 - First admin: `/setup` with `SETUP_CODE` and a name, then Google sign-in; only while no active admin exists.
 - Everyone else: an admin creates an invite (`/admin`) → the person opens `/invite/<code>` → signs in with Google, which binds that Google account to them and activates them → picks calendars.

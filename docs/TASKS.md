@@ -44,4 +44,5 @@ Status at hand-over: everything marked ✅ exists and was smoke-tested locally (
 4. Web `/week`: phone layout (day-by-day view), print button per kid, today highlight.
 5. Admin page: rotate MCP token from the UI; show which Google account each person connected.
 6. Accessibility pass (labels, focus, contrast) and Polish copy review.
-7. Optional: self-hosting on the mini PC (Docker Compose, `next start`, Caddy) — the code is already portable.
+7. Google OAuth verification submitted / approved (public `/` and `/privacy` pages and narrow scopes are in place; see SETUP).
+8. Optional: self-hosting on the mini PC (Docker Compose, `next start`, Caddy) — the code is already portable.
