@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { calendar, type calendar_v3 } from '@googleapis/calendar';
 import { sheets, type sheets_v4 } from '@googleapis/sheets';
 import type { OAuth2Client } from 'google-auth-library';
-import type { CalEvent, ISODate, Item, Lesson, LongTask, Question, Template } from '../domain/types';
+import type { CalEvent, EventInput, ISODate, Item, Lesson, LongTask, Question, Template } from '../domain/types';
 import { addDays, localDateTime } from '../domain/week';
 import { userClient } from '../google/oauth';
 import type { Repo } from '../system/repo';
@@ -148,36 +148,86 @@ export class GooglePersonalData implements PersonalDataSource {
       .map((r) => ({ id: r.id, title: r.title, startDate: r.startDate, dueDate: r.dueDate, done: bool(r.done) }))
       .filter((t) => t.startDate <= last && t.dueDate >= first);
 
-    const events: CalEvent[] = [];
-    for (const calendarId of c.link.readCalendarIds) {
-      const res = await c.calApi.events.list({
-        calendarId,
-        timeMin: `${addDays(first, -1)}T00:00:00Z`,
-        timeMax: `${addDays(last, 2)}T00:00:00Z`,
-        singleEvents: true,
-        orderBy: 'startTime',
-        maxResults: 250,
-      });
-      for (const ev of res.data.items ?? []) {
-        const mapped = this.mapEvent(ev, calendarId);
-        if (mapped && (mapped.allDay ? mapped.date <= last && (mapped.endDate ?? mapped.date) >= first : inWeek(mapped.date))) events.push(mapped);
-      }
-    }
+    const events = await this.readEventsWith(c, first, last);
     return { lessons, templates, items, questions, longTasks, events };
+  }
+
+  async readEvents(userId: string, from: ISODate, to: ISODate): Promise<CalEvent[]> {
+    return this.readEventsWith(await this.clients(userId), from, to);
+  }
+  private async readEventsWith(c: Awaited<ReturnType<GooglePersonalData['clients']>>, from: ISODate, to: ISODate): Promise<CalEvent[]> {
+    const lists = await Promise.all(c.link.readCalendarIds.map((calendarId) => this.listWith(c.calApi, calendarId, from, to)));
+    return lists.flat();
+  }
+
+  async listEvents(userId: string, calendarId: string, from: ISODate, to: ISODate): Promise<CalEvent[]> {
+    return this.listWith((await this.clients(userId)).calApi, calendarId, from, to);
+  }
+  private async listWith(calApi: calendar_v3.Calendar, calendarId: string, from: ISODate, to: ISODate): Promise<CalEvent[]> {
+    const res = await calApi.events.list({
+      calendarId,
+      timeMin: `${addDays(from, -1)}T00:00:00Z`,
+      timeMax: `${addDays(to, 2)}T00:00:00Z`,
+      singleEvents: true,
+      orderBy: 'startTime',
+      maxResults: 250,
+    });
+    const events: CalEvent[] = [];
+    for (const ev of res.data.items ?? []) {
+      const mapped = this.mapEvent(ev, calendarId);
+      if (mapped && mapped.date <= to && (mapped.endDate ?? mapped.date) >= from) events.push(mapped);
+    }
+    return events;
+  }
+
+  async getEvent(userId: string, calendarId: string, eventId: string): Promise<CalEvent | undefined> {
+    const c = await this.clients(userId);
+    try {
+      return this.mapEvent((await c.calApi.events.get({ calendarId, eventId })).data, calendarId);
+    } catch (err) {
+      if ((err as { code?: number }).code === 404) return undefined;
+      throw err;
+    }
+  }
+
+  async writeEvent(userId: string, calendarId: string, e: EventInput, attendeeEmails: string[], eventId?: string): Promise<CalEvent> {
+    const c = await this.clients(userId);
+    const requestBody = { ...this.eventBody(e), attendees: attendeeEmails.map((email) => ({ email })), guestsCanModify: false };
+    const res = eventId
+      ? await c.calApi.events.update({ calendarId, eventId, sendUpdates: 'all', requestBody })
+      : await c.calApi.events.insert({ calendarId, sendUpdates: 'all', requestBody });
+    return { ...e, id: res.data.id!, calendarId, uid: res.data.iCalUID ?? undefined, attendeeEmails };
+  }
+
+  async deleteEvent(userId: string, calendarId: string, eventId: string): Promise<void> {
+    const c = await this.clients(userId);
+    await c.calApi.events.delete({ calendarId, eventId, sendUpdates: 'all' });
   }
 
   private mapEvent(ev: calendar_v3.Schema$Event, calendarId: string): CalEvent | undefined {
     if (ev.status === 'cancelled' || !ev.start) return undefined;
+    if (ev.attendees?.some((a) => a.self && a.responseStatus === 'declined')) return undefined;
     const title = ev.summary ?? '(bez tytułu)';
+    const common = { id: ev.id!, title, calendarId, uid: ev.iCalUID ?? undefined, attendeeEmails: ev.attendees?.map((a) => a.email!).filter(Boolean) };
     if (ev.start.date) {
       const endExclusive = ev.end?.date ?? addDays(ev.start.date, 1);
-      return { id: ev.id!, title, date: ev.start.date, endDate: addDays(endExclusive, -1), allDay: true, calendarId };
+      return { ...common, date: ev.start.date, endDate: addDays(endExclusive, -1), allDay: true };
     }
     if (!ev.start.dateTime) return undefined;
     const s = localDateTime(ev.start.dateTime, this.timeZone);
     const e = ev.end?.dateTime ? localDateTime(ev.end.dateTime, this.timeZone) : undefined;
-    if (e && e.date !== s.date) return { id: ev.id!, title, date: s.date, endDate: e.date, allDay: true, calendarId };
-    return { id: ev.id!, title, date: s.date, start: s.time, end: e?.time, calendarId };
+    if (e && e.date !== s.date) return { ...common, date: s.date, endDate: e.date, allDay: true };
+    return { ...common, date: s.date, start: s.time, end: e?.time };
+  }
+
+  private eventBody(e: EventInput): calendar_v3.Schema$Event {
+    return e.allDay
+      ? { summary: e.title, start: { date: e.date }, end: { date: addDays(e.endDate ?? e.date, 1) } }
+      : {
+          summary: e.title,
+          start: { dateTime: `${e.date}T${e.start}:00`, timeZone: this.timeZone },
+          end: { dateTime: `${e.date}T${e.end ?? e.start}:00`, timeZone: this.timeZone },
+        };
   }
 
   async addItem(userId: string, item: NewItem): Promise<Item> {
@@ -224,18 +274,11 @@ export class GooglePersonalData implements PersonalDataSource {
     await this.upsertRow(userId, 'LongTasks', t as unknown as Record<string, unknown> & { id: string });
     return t;
   }
-  async addEvent(userId: string, e: Omit<CalEvent, 'id' | 'calendarId'>): Promise<CalEvent> {
+  async addEvent(userId: string, e: EventInput): Promise<CalEvent> {
     const c = await this.clients(userId);
     const calendarId = c.link.writeCalendarId ?? 'primary';
-    const requestBody: calendar_v3.Schema$Event = e.allDay
-      ? { summary: e.title, start: { date: e.date }, end: { date: addDays(e.endDate ?? e.date, 1) } }
-      : {
-          summary: e.title,
-          start: { dateTime: `${e.date}T${e.start}:00`, timeZone: this.timeZone },
-          end: { dateTime: `${e.date}T${e.end ?? e.start}:00`, timeZone: this.timeZone },
-        };
-    const res = await c.calApi.events.insert({ calendarId, requestBody });
-    return { id: res.data.id!, calendarId, ...e };
+    const res = await c.calApi.events.insert({ calendarId, requestBody: this.eventBody(e) });
+    return { ...e, id: res.data.id!, calendarId, uid: res.data.iCalUID ?? undefined };
   }
   async listCalendars(userId: string) {
     const c = await this.clients(userId);

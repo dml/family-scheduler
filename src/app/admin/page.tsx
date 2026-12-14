@@ -45,9 +45,20 @@ async function decide(formData: FormData) {
   revalidatePath('/admin');
 }
 
+async function chooseFamilyCalendar(formData: FormData) {
+  'use server';
+  const actor = await requireAdmin();
+  const calendarId = String(formData.get('calendarId') ?? '');
+  if (calendarId) await getServices().weeks.setFamilyCalendar(actor, calendarId);
+  revalidatePath('/admin');
+}
+
 export default async function AdminPage() {
-  await requireAdmin();
-  const { repo } = getServices();
+  const actor = await requireAdmin();
+  const { repo, personal, weeks } = getServices();
+  const fam = await weeks.familyCalendar();
+  // The admin's own calendars; empty until they have connected Google.
+  const calendars = await personal.listCalendars(actor.id).catch(() => []);
   const users = await repo.listUsers();
   const pending = await repo.listApprovals('pending');
   const flash = (await cookies()).get('fs_invite')?.value;
@@ -60,6 +71,30 @@ export default async function AdminPage() {
         <h1 style={{ margin: 0 }}>Ustawienia rodziny</h1>
         <a className="button" href="/week">← Plan tygodnia</a>
       </div>
+
+      <section className="card">
+        <h2 style={{ marginTop: 0 }}>Kalendarz rodzinny</h2>
+        <p className="muted">
+          Wspólne wydarzenia (urlopy, ferie, zajęcia) trafiają do tego kalendarza, a wybrane osoby dostają je jako zaproszenia w swoich kalendarzach Google.{' '}
+          {fam ? <a href="/family">Wydarzenia rodzinne →</a> : null}
+        </p>
+        {fam && fam.ownerId !== actor.id ? <p className="muted">Kalendarz należy do: {(await repo.getUser(fam.ownerId))?.name}.</p> : null}
+        {calendars.length === 0 ? (
+          <p className="muted">Połącz najpierw swoje konto Google (<a href="/connect">połącz</a>), a potem utwórz w Google Calendar kalendarz np. „Rodzina”.</p>
+        ) : (
+          <form action={chooseFamilyCalendar} className="row">
+            <label>Kalendarz
+              <select name="calendarId" defaultValue={fam?.ownerId === actor.id ? fam.calendarId : ''}>
+                <option value="" disabled>— wybierz —</option>
+                {calendars.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </label>
+            <button className="primary" type="submit">Zapisz</button>
+          </form>
+        )}
+      </section>
 
       <section className="card">
         <h2 style={{ marginTop: 0 }}>Członkowie rodziny</h2>

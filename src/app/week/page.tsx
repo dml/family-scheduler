@@ -1,6 +1,6 @@
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth/session';
-import { buildSheetModel } from '@/lib/domain/sheetModel';
+import { buildSheetModel, FAMILY_COLOR } from '@/lib/domain/sheetModel';
 import { shiftWeek, todayIn, weekIdOf } from '@/lib/domain/week';
 import { env } from '@/lib/env';
 import { getServices } from '@/lib/server';
@@ -41,6 +41,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
           <a className="button" href={q({ week: shiftWeek(weekId, -1) })}>← Poprzedni</a>
           <a className="button" href={q({ week: shiftWeek(weekId, 1) })}>Następny →</a>
           <a className="button primary" href={`/api/pdf?people=${personId}&week=${weekId}`} target="_blank">Drukuj PDF</a>
+          {actor.role === 'admin' ? <a className="button" href="/family">Rodzina</a> : null}
           {actor.role === 'admin' ? <a className="button" href="/admin">Ustawienia</a> : null}
           <form action="/api/auth/logout" method="post">
             <button type="submit">Wyloguj</button>
@@ -80,7 +81,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
                   <div
                     key={i}
                     className={`block ${b.kind}${done ? ' done' : ''}`}
-                    style={{ top: b.startFrac * BODY_PX + 1, height, background: b.kind === 'event' ? `color-mix(in srgb, ${model.person.color} 10%, white)` : undefined }}
+                    style={{ top: b.startFrac * BODY_PX + 1, height, ...(b.kind === 'event' ? { background: `color-mix(in srgb, ${b.family ? FAMILY_COLOR : model.person.color} 10%, white)`, ...(b.family ? { borderColor: FAMILY_COLOR } : {}) } : {}) }}
                     title={`${b.timeLabel || b.startLabel} ${b.title}`.trim()}
                   >
                     {twoLine ? (

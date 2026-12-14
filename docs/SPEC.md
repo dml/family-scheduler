@@ -61,6 +61,13 @@ Tabs are neutral (`t1`…`t7`); every row is ONE encrypted cell.
 | approvals | todo suggestions and ticks made outside the app, waiting for an admin |
 | config | point values (`points:<templateId or itemId>`), MCP token hash and owner, settings |
 
+### Family calendar
+- One Google calendar on an admin's account (e.g. "Rodzina"), picked on `/admin`; stored in config as `family:calendar` = `{ ownerId, calendarId }`. The app reads and writes it with that admin's Google connection.
+- Each family event's **guests are the family members it is for** (matched by `googleLinks.googleEmail`). Google invites them, copies the event onto their own calendars and keeps the copies in sync; the app never syncs anything itself.
+- A person's week shows the family events they are a guest of, in a neutral colour (web and PDF); their own guest copy (same iCalUID) is dropped so nothing shows twice. Declined invitations are left out.
+- Only admins add, change and delete family events (`/family`, MCP).
+- **Collision check (warn, not block)**: before writing a family event or a person's own event, the app looks for overlaps in each person's shown calendars plus the family events they are a guest of. If anyone is busy, nothing is written and the conflicts come back; the admin confirms with "Dodaj mimo to" (`force`). Touching edges don't count; all-day events block whole days. Events created directly in Google Calendar are not checked when made, but count as busy afterwards.
+
 ### Encryption
 - One random 256-bit key (`APP_ENCRYPTION_KEY`, Amplify secret; a copy in a password manager). AES-256-GCM, fresh IV per write.
 - Cell = `base64(version | iv | tag | ciphertext)`; the logical tab name is GCM associated data.
@@ -94,7 +101,7 @@ Implementation: `buildSheetModel()` (unit-free fractions) → `WeeklySheet.tsx` 
 
 ## 6. MCP (Claude Code)
 `POST /api/mcp`, stateless Streamable HTTP, `Authorization: Bearer <token>` (created with `npm run mcp:token`).
-Tools: `list_people`, `get_week`, `add_item`, `add_recurring_duty`, `set_timetable`, `add_question`, `add_long_task`, `add_event`, `complete_item`, `undo_tick`, `list_suggestions`, `approve_suggestion`, `adjust_points`, `get_pdf_link` (24 h signed link).
+Tools: `list_people`, `get_week`, `add_item`, `add_recurring_duty`, `set_timetable`, `add_question`, `add_long_task`, `add_event`, `complete_item`, `undo_tick`, `list_suggestions`, `approve_suggestion`, `adjust_points`, `get_pdf_link` (24 h signed link), `list_family_events`, `check_conflicts`, `add_family_event`, `update_family_event`, `delete_family_event`. `add_event` and the family tools return conflicts instead of writing unless `force: true`.
 
 ## 7. Hosting and secrets
 - AWS Amplify Hosting (SSR). `amplify.yml` writes the server's env vars into `.env.production` at build time (Amplify does not pass them at runtime).

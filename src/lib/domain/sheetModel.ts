@@ -9,6 +9,9 @@ import { DAY_LONG, DAY_SHORT, ddmm, displayTime, fromMinutes, toMinutes, weekNum
 
 export type BlockKind = 'lesson' | 'event' | 'todo';
 
+/** Neutral colour for family-calendar events, so they stand apart from the person's own events. */
+export const FAMILY_COLOR = '#64748b';
+
 export interface SheetBlock {
   kind: BlockKind;
   title: string;
@@ -23,6 +26,8 @@ export interface SheetBlock {
   /** True when the item started or ended outside the calendar's time range and was clamped. */
   clipped: boolean;
   itemId?: string;
+  /** From the shared family calendar: drawn in FAMILY_COLOR instead of the person's accent. */
+  family?: boolean;
 }
 
 export interface SheetDay {
@@ -43,6 +48,7 @@ export interface GanttRow {
   toCol: number; // inclusive, 6 = Sunday
   continuesBefore: boolean;
   continuesAfter: boolean;
+  family?: boolean;
 }
 
 export interface SheetModel {
@@ -101,7 +107,7 @@ export function buildSheetModel(week: WeekData, options: SheetOptions = {}): She
     const weekday = i + 1;
     const blocks: SheetBlock[] = [];
     for (const l of week.lessons.filter((l) => l.weekday === weekday)) blocks.push(makeBlock('lesson', l.subject, l.start, l.end));
-    for (const ev of timedEventsOn(week.events, date)) blocks.push(makeBlock('event', ev.title, ev.start!, ev.end));
+    for (const ev of timedEventsOn(week.events, date)) blocks.push({ ...makeBlock('event', ev.title, ev.start!, ev.end), family: ev.family });
     for (const it of itemsOn(week.items, date)) blocks.push(makeBlock('todo', it.title, it.start!, it.end, it.id));
     blocks.sort((a, b) => a.startFrac - b.startFrac);
     return {
@@ -150,10 +156,10 @@ function itemsOn(items: Item[], date: ISODate): Item[] {
 function buildGantt(week: WeekData, max: number): { rows: GanttRow[]; overflow: number } {
   const monday = week.dates[0];
   const sunday = week.dates[6];
-  const fromTasks: (LongTask & { source: 'task' })[] = week.longTasks.filter((t) => !t.done).map((t) => ({ ...t, source: 'task' }));
+  const fromTasks: (LongTask & { source: 'task'; family?: boolean })[] = week.longTasks.filter((t) => !t.done).map((t) => ({ ...t, source: 'task' }));
   const fromEvents = week.events
     .filter((e) => e.allDay)
-    .map((e) => ({ id: e.id, title: e.title, startDate: e.date, dueDate: e.endDate ?? e.date, done: false, source: 'task' as const }));
+    .map((e) => ({ id: e.id, title: e.title, startDate: e.date, dueDate: e.endDate ?? e.date, done: false, source: 'task' as const, family: e.family }));
   const overlapping = [...fromTasks, ...fromEvents]
     .filter((t) => t.startDate <= sunday && t.dueDate >= monday)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
@@ -168,6 +174,7 @@ function buildGantt(week: WeekData, max: number): { rows: GanttRow[]; overflow: 
       toCol: to,
       continuesBefore: t.startDate < monday,
       continuesAfter: t.dueDate > sunday,
+      family: t.family,
     };
   });
   return { rows, overflow: Math.max(0, overlapping.length - max) };

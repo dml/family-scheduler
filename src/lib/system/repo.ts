@@ -151,6 +151,9 @@ export class Repo {
   async getGoogleLink(userId: string): Promise<GoogleLink | undefined> {
     return (await this.store.find<GoogleLink>('googleLinks', (g) => g.userId === userId))?.value;
   }
+  async listGoogleLinks(): Promise<GoogleLink[]> {
+    return (await this.store.list<GoogleLink>('googleLinks')).map((r) => r.value);
+  }
   async upsertGoogleLink(userId: string, patch: Partial<Omit<GoogleLink, 'userId'>>): Promise<GoogleLink> {
     const row = await this.store.find<GoogleLink>('googleLinks', (g) => g.userId === userId);
     const base: GoogleLink = row?.value ?? { userId, googleEmail: '', refreshToken: '', readCalendarIds: [], updatedAt: now() };

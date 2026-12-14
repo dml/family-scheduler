@@ -1,9 +1,29 @@
 import type { NewItem, PersonalDataSource } from '../data/personal';
 import { expandTemplates } from '../domain/templates';
-import type { CalEvent, ISODate, Item, Lesson, LongTask, Question, Template, WeekData } from '../domain/types';
+import { overlaps, withoutCopies } from '../domain/events';
+import type { CalEvent, EventInput, ISODate, Item, Lesson, LongTask, Question, Template, WeekData } from '../domain/types';
 import { weekDates } from '../domain/week';
 import type { Repo, User } from '../system/repo';
 import { assert, canEdit, canView, isAdmin } from './permissions';
+
+const FAMILY_KEY = 'family:calendar';
+const FAMILY_ADMIN_ONLY = 'Tylko rodzic może planować wydarzenia rodzinne';
+
+export interface FamilyCalendar {
+  ownerId: string;
+  calendarId: string;
+}
+export type FamilyEventInput = EventInput & { personIds: string[] };
+export interface Conflict extends EventInput {
+  personId: string;
+  name: string;
+}
+export interface ConflictCheck {
+  conflicts: Conflict[];
+  unchecked: string[];
+}
+/** Either the written event, or (nothing written) the conflicts to show before trying again with `force`. */
+export type WriteResult = { event: CalEvent } | ConflictCheck;
 
 /**
  * Business rules on top of the data sources. Every method takes the acting user first and
@@ -25,14 +45,15 @@ export class WeekService {
   async getWeek(actor: User, targetId: string, weekId: string): Promise<WeekData> {
     const target = await this.target(actor, targetId, 'view');
     const dates = weekDates(weekId);
-    const raw = await this.personal.readWeek(target.id, dates);
+    const [raw, family] = await Promise.all([this.personal.readWeek(target.id, dates), this.familyEvents(dates[0], dates[6])]);
     const items = [...expandTemplates(raw.templates, dates, raw.items), ...raw.items.filter((i) => !i.id.startsWith('tpl:'))];
+    const mine = family.filter((e) => e.attendeeIds?.includes(target.id));
     return {
       person: { id: target.id, name: target.name, color: target.color },
       weekId,
       dates,
       lessons: raw.lessons,
-      events: raw.events,
+      events: [...withoutCopies(raw.events, mine), ...mine],
       items,
       questions: raw.questions,
       longTasks: raw.longTasks,
@@ -125,10 +146,126 @@ export class WeekService {
     return this.personal.addLongTask(target.id, t);
   }
 
-  /** Kids' events go straight onto their calendar (admins can delete them in Google Calendar). */
-  async addEvent(actor: User, targetId: string, e: Omit<CalEvent, 'id' | 'calendarId'>): Promise<CalEvent> {
+  /**
+   * Kids' events go straight onto their calendar (admins can delete them in Google Calendar).
+   * When the person is already busy, nothing is written and the conflicts come back; `force` writes anyway.
+   */
+  async addEvent(actor: User, targetId: string, e: EventInput, force = false): Promise<WriteResult> {
     const target = await this.target(actor, targetId, 'edit');
-    return this.personal.addEvent(target.id, e);
+    if (!force) {
+      const check = await this.checkConflicts(actor, [target.id], e);
+      if (check.conflicts.length) return check;
+    }
+    return { event: await this.personal.addEvent(target.id, e) };
+  }
+
+  // ---- family calendar ------------------------------------------------------
+  // One calendar on an admin's Google account; each event's guests are the family members it is for.
+  // Google copies the event onto every guest's calendar and keeps the copies in sync.
+
+  async familyCalendar(): Promise<FamilyCalendar | undefined> {
+    return this.repo.getConfig<FamilyCalendar>(FAMILY_KEY);
+  }
+
+  /** Admin only: uses one of the admin's own calendars as the family calendar. */
+  async setFamilyCalendar(actor: User, calendarId: string): Promise<void> {
+    assert(isAdmin(actor));
+    await this.repo.setConfig(FAMILY_KEY, { ownerId: actor.id, calendarId } satisfies FamilyCalendar);
+  }
+
+  /** Family events between two dates (inclusive), with guests mapped to user ids. Empty until a family calendar is chosen. */
+  private async familyEvents(from: ISODate, to: ISODate): Promise<CalEvent[]> {
+    const fam = await this.familyCalendar();
+    if (!fam) return [];
+    const [events, links] = await Promise.all([this.personal.listEvents(fam.ownerId, fam.calendarId, from, to), this.repo.listGoogleLinks()]);
+    const idByEmail = new Map(links.filter((l) => l.googleEmail).map((l) => [l.googleEmail.toLowerCase(), l.userId]));
+    return events.map((e) => ({
+      ...e,
+      family: true,
+      attendeeIds: (e.attendeeEmails ?? []).map((m) => idByEmail.get(m.toLowerCase())).filter((id): id is string => !!id),
+    }));
+  }
+
+  /** Admin only: family events in a date range (all of them, whoever they are for). */
+  async listFamilyEvents(actor: User, from: ISODate, to: ISODate): Promise<CalEvent[]> {
+    assert(isAdmin(actor));
+    return this.familyEvents(from, to);
+  }
+
+  /**
+   * Who of `personIds` is already busy during `e`: their own shown calendars plus the family events they are a guest of.
+   * `unchecked` names people whose calendars could not be read (e.g. Google not connected yet).
+   */
+  async checkConflicts(actor: User, personIds: string[], e: EventInput, ignoreUid?: string): Promise<ConflictCheck> {
+    const from = e.date;
+    const to = e.endDate ?? e.date;
+    const family = await this.familyEvents(from, to);
+    const out: ConflictCheck = { conflicts: [], unchecked: [] };
+    for (const id of personIds) {
+      const person = await this.target(actor, id, 'view');
+      const mine = family.filter((f) => f.attendeeIds?.includes(id));
+      let own: CalEvent[];
+      try {
+        own = await this.personal.readEvents(id, from, to);
+      } catch {
+        out.unchecked.push(person.name);
+        own = [];
+      }
+      for (const ev of [...withoutCopies(own, mine), ...mine]) {
+        if ((!ignoreUid || ev.uid !== ignoreUid) && overlaps(e, ev)) {
+          out.conflicts.push({ personId: id, name: person.name, title: ev.title, date: ev.date, start: ev.start, end: ev.end, allDay: ev.allDay, endDate: ev.endDate });
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Admin only: adds a family event with these people as guests; returns conflicts instead unless `force`. */
+  async addFamilyEvent(actor: User, input: FamilyEventInput, force = false): Promise<WriteResult> {
+    return this.writeFamilyEvent(actor, input, force);
+  }
+
+  /** Admin only: replaces a family event (time, title, guests); Google updates every guest's copy. */
+  async updateFamilyEvent(actor: User, eventId: string, input: FamilyEventInput, force = false): Promise<WriteResult> {
+    return this.writeFamilyEvent(actor, input, force, eventId);
+  }
+
+  /** Admin only: deletes a family event; Google removes the guests' copies. */
+  async deleteFamilyEvent(actor: User, eventId: string): Promise<void> {
+    assert(isAdmin(actor), FAMILY_ADMIN_ONLY);
+    const fam = await this.requireFamilyCalendar();
+    await this.personal.deleteEvent(fam.ownerId, fam.calendarId, eventId);
+  }
+
+  private async requireFamilyCalendar(): Promise<FamilyCalendar> {
+    const fam = await this.familyCalendar();
+    if (!fam) throw new Error('Najpierw wybierz kalendarz rodzinny w panelu rodzica (/admin)');
+    return fam;
+  }
+
+  private async writeFamilyEvent(actor: User, { personIds, ...e }: FamilyEventInput, force: boolean, eventId?: string): Promise<WriteResult> {
+    assert(isAdmin(actor), FAMILY_ADMIN_ONLY);
+    const fam = await this.requireFamilyCalendar();
+    if (!personIds.length) throw new Error('Wybierz co najmniej jedną osobę');
+    const emails = await Promise.all(
+      personIds.map(async (id) => {
+        const person = await this.target(actor, id, 'view');
+        const link = await this.repo.getGoogleLink(id);
+        if (!link?.googleEmail) throw new Error(`${person.name} nie ma jeszcze połączonego konta Google`);
+        return link.googleEmail;
+      }),
+    );
+    let ignoreUid: string | undefined;
+    if (eventId) {
+      const existing = await this.personal.getEvent(fam.ownerId, fam.calendarId, eventId);
+      if (!existing) throw new Error('Nie ma takiego wydarzenia rodzinnego');
+      ignoreUid = existing.uid;
+    }
+    if (!force) {
+      const check = await this.checkConflicts(actor, personIds, e, ignoreUid);
+      if (check.conflicts.length || check.unchecked.length) return check;
+    }
+    return { event: await this.personal.writeEvent(fam.ownerId, fam.calendarId, e, emails, eventId) };
   }
 
   async adjustPoints(actor: User, targetId: string, delta: number, reason: string) {

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import type { CalEvent, ISODate, Item, Lesson, LongTask, Question, Template } from '../domain/types';
+import type { CalEvent, EventInput, ISODate, Item, Lesson, LongTask, Question, Template } from '../domain/types';
 import type { NewItem, PersonalDataSource, PersonalWeekRaw } from './personal';
 
 /** Development stand-in for a person's Google task sheet + calendars: .data/people/<userId>.json */
@@ -120,14 +120,63 @@ export class LocalPersonalData implements PersonalDataSource {
       return t;
     });
   }
-  addEvent(userId: string, e: Omit<CalEvent, 'id' | 'calendarId'>) {
+  addEvent(userId: string, e: EventInput) {
     return this.mutate(userId, (d) => {
-      const out: CalEvent = { id: randomUUID(), calendarId: 'local', ...e };
+      const id = randomUUID();
+      const out: CalEvent = { ...e, id, uid: id, calendarId: 'local' };
       d.events.push(out);
       return out;
     });
   }
   async listCalendars() {
-    return [{ id: 'local', name: 'Kalendarz lokalny (dev)', primary: true }];
+    return [
+      { id: 'local', name: 'Kalendarz lokalny (dev)', primary: true },
+      { id: 'family', name: 'Rodzina (dev)' },
+    ];
+  }
+
+  // Calendars other than a person's own 'local' one (e.g. the family calendar): <dir>/calendar.<id>.json
+  // (the dot keeps them apart from <userId>.json).
+  private calFile(calendarId: string) {
+    if (!/^[\w-]+$/.test(calendarId)) throw new Error('Bad calendar id');
+    return path.join(this.dir, `calendar.${calendarId}.json`);
+  }
+  private async loadCal(userId: string, calendarId: string): Promise<CalEvent[]> {
+    if (calendarId === 'local') return (await this.load(userId)).events;
+    try {
+      return JSON.parse(await fs.readFile(this.calFile(calendarId), 'utf8'));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw err;
+    }
+  }
+  private async saveCal(userId: string, calendarId: string, events: CalEvent[]) {
+    if (calendarId === 'local') return this.mutate(userId, (d) => void (d.events = events));
+    await fs.mkdir(this.dir, { recursive: true });
+    await fs.writeFile(this.calFile(calendarId), JSON.stringify(events, null, 2));
+  }
+
+  async readEvents(userId: string, from: ISODate, to: ISODate) {
+    return this.listEvents(userId, 'local', from, to);
+  }
+  async listEvents(userId: string, calendarId: string, from: ISODate, to: ISODate) {
+    return (await this.loadCal(userId, calendarId)).filter((e) => e.date <= to && (e.endDate ?? e.date) >= from);
+  }
+  async getEvent(userId: string, calendarId: string, eventId: string) {
+    return (await this.loadCal(userId, calendarId)).find((e) => e.id === eventId);
+  }
+  async writeEvent(userId: string, calendarId: string, e: EventInput, attendeeEmails: string[], eventId?: string) {
+    const events = await this.loadCal(userId, calendarId);
+    const id = eventId ?? randomUUID();
+    const out: CalEvent = { ...e, id, uid: id, calendarId, attendeeEmails };
+    const i = events.findIndex((x) => x.id === id);
+    if (eventId && i < 0) throw new Error(`Event ${eventId} not found`);
+    if (i >= 0) events[i] = out;
+    else events.push(out);
+    await this.saveCal(userId, calendarId, events);
+    return out;
+  }
+  async deleteEvent(userId: string, calendarId: string, eventId: string) {
+    await this.saveCal(userId, calendarId, (await this.loadCal(userId, calendarId)).filter((e) => e.id !== eventId));
   }
 }

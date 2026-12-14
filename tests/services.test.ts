@@ -81,3 +81,51 @@ describe('invites', () => {
     expect(await repo.findValidInvite(code)).toBeUndefined();
   });
 });
+
+describe('family calendar', () => {
+  const skate = { title: 'Skate Park', date: '2026-12-16', start: '16:00', end: '17:30' };
+
+  beforeEach(async () => {
+    for (const u of [dima, jegor, ania]) await repo.upsertGoogleLink(u.id, { googleEmail: `${u.name}@Example.com` });
+    await weeks.setFamilyCalendar(dima, 'family');
+  });
+
+  it('shows an event only on the weeks of the people it is for', async () => {
+    const res = await weeks.addFamilyEvent(dima, { ...skate, personIds: [dima.id, jegor.id] });
+    expect('event' in res).toBe(true);
+    const titles = async (u: User) => (await weeks.getWeek(dima, u.id, WEEK)).events.map((e) => e.title);
+    expect(await titles(dima)).toEqual(['Skate Park']);
+    expect(await titles(jegor)).toEqual(['Skate Park']);
+    expect(await titles(ania)).toEqual([]);
+    expect((await weeks.getWeek(dima, jegor.id, WEEK)).events[0].family).toBe(true);
+  });
+
+  it('returns conflicts instead of writing, unless forced', async () => {
+    await weeks.addEvent(jegor, jegor.id, { title: 'Basen', date: '2026-12-16', start: '17:00', end: '18:00' });
+    const res = await weeks.addFamilyEvent(dima, { ...skate, personIds: [jegor.id, ania.id] });
+    expect(res).toEqual({ conflicts: [expect.objectContaining({ personId: jegor.id, title: 'Basen' })], unchecked: [] });
+    expect(await weeks.listFamilyEvents(dima, '2026-12-14', '2026-12-20')).toHaveLength(0);
+    expect('event' in (await weeks.addFamilyEvent(dima, { ...skate, personIds: [jegor.id, ania.id] }, true))).toBe(true);
+    // the family event now blocks the kid's own calendar too
+    const own = await weeks.addEvent(ania, ania.id, { title: 'Urodziny', date: '2026-12-16', start: '15:00', end: '16:30' });
+    expect('conflicts' in own && own.conflicts[0].title).toBe('Skate Park');
+  });
+
+  it('ignores the event itself when moving it, and lets only admins manage it', async () => {
+    const res = await weeks.addFamilyEvent(dima, { ...skate, personIds: [jegor.id] });
+    if (!('event' in res)) throw new Error('expected event');
+    const moved = await weeks.updateFamilyEvent(dima, res.event.id, { ...skate, start: '16:30', end: '18:00', personIds: [jegor.id] });
+    expect('event' in moved && moved.event.start).toBe('16:30');
+    await expect(weeks.addFamilyEvent(jegor, { ...skate, personIds: [jegor.id] })).rejects.toThrow(/rodzic/);
+    await expect(weeks.deleteFamilyEvent(jegor, res.event.id)).rejects.toThrow();
+    await weeks.deleteFamilyEvent(dima, res.event.id);
+    expect((await weeks.getWeek(dima, jegor.id, WEEK)).events).toEqual([]);
+  });
+
+  it('counts a vacation (all-day) as busy and shows each event once', async () => {
+    await weeks.addFamilyEvent(dima, { title: 'Urlop', date: '2026-12-19', allDay: true, endDate: '2026-12-27', personIds: [dima.id, jegor.id, ania.id] });
+    const res = await weeks.checkConflicts(dima, [ania.id], { title: 'x', date: '2026-12-20', start: '10:00', end: '11:00' });
+    expect(res.conflicts.map((c) => c.title)).toEqual(['Urlop']);
+    expect((await weeks.getWeek(dima, ania.id, WEEK)).events).toHaveLength(1);
+  });
+});

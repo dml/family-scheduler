@@ -22,7 +22,17 @@ export interface CalEvent {
   allDay?: boolean;
   endDate?: ISODate;
   calendarId?: string;
+  /** iCalUID: the same for an event and its copies on guests' calendars. */
+  uid?: string;
+  /** Guests' emails as the calendar reports them (data source); mapped to user ids by the week service. */
+  attendeeEmails?: string[];
+  attendeeIds?: string[];
+  /** True for events from the shared family calendar. */
+  family?: boolean;
 }
+
+/** What the app writes to a calendar: an event without the ids the calendar assigns. */
+export type EventInput = Pick<CalEvent, 'title' | 'date' | 'start' | 'end' | 'allDay' | 'endDate'>;
 
 /** A recurring duty, e.g. "Pościel łóżko" Mon–Fri 7:00–7:15. Points live in the system sheet, not here. */
 export interface Template {

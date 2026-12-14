@@ -16,6 +16,15 @@ const time = z.string().regex(/^\d{1,2}:\d{2}$/, 'HH:MM');
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
 const week = z.string().regex(/^\d{4}-W\d{2}$/, 'e.g. 2026-W51').optional().describe('ISO week, default: this week');
 
+const eventShape = {
+  title: z.string().min(1),
+  date,
+  start: time.optional(),
+  end: time.optional(),
+  allDay: z.boolean().optional(),
+  endDate: date.optional().describe('Last day (inclusive) of an all-day / multi-day event'),
+};
+
 const json = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] });
 
 export function createMcpServer(actor: User): McpServer {
@@ -79,10 +88,51 @@ export function createMcpServer(actor: User): McpServer {
   server.registerTool(
     'add_event',
     {
-      description: "Add an event to the person's chosen Google calendar.",
-      inputSchema: { personId: z.string(), title: z.string().min(1), date, start: time.optional(), end: time.optional(), allDay: z.boolean().optional(), endDate: date.optional() },
+      description:
+        "Add an event to the person's chosen Google calendar. If the person is already busy then, nothing is added and the conflicts are returned; ask the user, then call again with force: true.",
+      inputSchema: { personId: z.string(), ...eventShape, force: z.boolean().optional() },
     },
-    async ({ personId, ...e }) => json(await weeks.addEvent(actor, personId, e)),
+    async ({ personId, force, ...e }) => json(await weeks.addEvent(actor, personId, e, force)),
+  );
+
+  server.registerTool(
+    'list_family_events',
+    { description: 'List events on the shared family calendar between two dates, with attendeeIds (who each event is for).', inputSchema: { from: date, to: date } },
+    async ({ from, to }) => json(await weeks.listFamilyEvents(actor, from, to)),
+  );
+
+  server.registerTool(
+    'check_conflicts',
+    { description: 'Check who of these people is already busy at this time (own calendars and family events). Writes nothing.', inputSchema: { personIds: z.array(z.string()).min(1), ...eventShape } },
+    async ({ personIds, ...e }) => json(await weeks.checkConflicts(actor, personIds, e)),
+  );
+
+  server.registerTool(
+    'add_family_event',
+    {
+      description:
+        'Add an event to the shared family calendar for some family members (e.g. a vacation for everyone, a lesson for two). Google invites them and puts it on their calendars. If anyone is busy, nothing is added and the conflicts are returned; ask the user, then call again with force: true.',
+      inputSchema: { personIds: z.array(z.string()).min(1), ...eventShape, force: z.boolean().optional() },
+    },
+    async ({ force, ...input }) => json(await weeks.addFamilyEvent(actor, input, force)),
+  );
+
+  server.registerTool(
+    'update_family_event',
+    {
+      description: 'Replace a family event (title, time, who it is for); every guest’s copy is updated. Conflicts are returned as in add_family_event.',
+      inputSchema: { eventId: z.string(), personIds: z.array(z.string()).min(1), ...eventShape, force: z.boolean().optional() },
+    },
+    async ({ eventId, force, ...input }) => json(await weeks.updateFamilyEvent(actor, eventId, input, force)),
+  );
+
+  server.registerTool(
+    'delete_family_event',
+    { description: 'Delete a family event; it disappears from every guest’s calendar.', inputSchema: { eventId: z.string() } },
+    async ({ eventId }) => {
+      await weeks.deleteFamilyEvent(actor, eventId);
+      return json({ deleted: eventId });
+    },
   );
 
   server.registerTool(

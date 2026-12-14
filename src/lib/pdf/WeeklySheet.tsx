@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { Document, Font, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer';
-import { buildSheetModel, chunkQuestions, type SheetBlock, type SheetModel } from '../domain/sheetModel';
+import { buildSheetModel, chunkQuestions, FAMILY_COLOR, type SheetBlock, type SheetModel } from '../domain/sheetModel';
 import type { WeekData } from '../domain/types';
 
 /**
@@ -133,7 +133,7 @@ function Calendar({ model, bodyH }: { model: SheetModel; bodyH: number }) {
             return (
               <View
                 key={`b-${d.date}-${j}`}
-                style={{ position: 'absolute', top, height, left: AXIS_W + i * COL_W + 2.25, width: COL_W - 4.5, borderRadius: 2.5, paddingHorizontal: 3, paddingVertical: 0, justifyContent: 'center', overflow: 'hidden', ...blockStyle(b.kind, accent) }}
+                style={{ position: 'absolute', top, height, left: AXIS_W + i * COL_W + 2.25, width: COL_W - 4.5, borderRadius: 2.5, paddingHorizontal: 3, paddingVertical: 0, justifyContent: 'center', overflow: 'hidden', ...blockStyle(b.kind, b.family ? FAMILY_COLOR : accent) }}
               >
                 {twoLine ? (
                   <>
@@ -218,8 +218,8 @@ function Gantt({ model }: { model: SheetModel }) {
               alignItems: 'center',
               paddingHorizontal: 6,
               borderWidth: 1.1,
-              borderColor: accent,
-              backgroundColor: tint(accent),
+              borderColor: g.family ? FAMILY_COLOR : accent,
+              backgroundColor: tint(g.family ? FAMILY_COLOR : accent),
               overflow: 'hidden',
               ...radius(g.continuesBefore, g.continuesAfter),
             }}

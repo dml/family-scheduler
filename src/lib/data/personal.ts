@@ -1,4 +1,4 @@
-import type { CalEvent, HHMM, ISODate, Item, ItemKind, Lesson, LongTask, Question, Template } from '../domain/types';
+import type { CalEvent, EventInput, HHMM, ISODate, Item, ItemKind, Lesson, LongTask, Question, Template } from '../domain/types';
 
 /**
  * One person's own data: their calendars and their "Family Scheduler – <name>" task sheet.
@@ -43,7 +43,16 @@ export interface PersonalDataSource {
   saveLongTask(userId: string, t: LongTask): Promise<LongTask>;
 
   /** Adds an event to the person's chosen write calendar. */
-  addEvent(userId: string, e: Omit<CalEvent, 'id' | 'calendarId'>): Promise<CalEvent>;
+  addEvent(userId: string, e: EventInput): Promise<CalEvent>;
+
+  /** Events from all the person's shown calendars between two dates (inclusive), declined invitations left out. */
+  readEvents(userId: string, from: ISODate, to: ISODate): Promise<CalEvent[]>;
+  /** Events of one calendar the person can reach (e.g. the family calendar via its owner), with guests' emails. */
+  listEvents(userId: string, calendarId: string, from: ISODate, to: ISODate): Promise<CalEvent[]>;
+  getEvent(userId: string, calendarId: string, eventId: string): Promise<CalEvent | undefined>;
+  /** Creates (no eventId) or replaces an event with these guests; Google sends them the invitation or update. */
+  writeEvent(userId: string, calendarId: string, e: EventInput, attendeeEmails: string[], eventId?: string): Promise<CalEvent>;
+  deleteEvent(userId: string, calendarId: string, eventId: string): Promise<void>;
   /** Lists the person's calendars (for the "pick your calendars" step). */
   listCalendars(userId: string): Promise<{ id: string; name: string; primary?: boolean }[]>;
 }
