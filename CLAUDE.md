@@ -4,7 +4,7 @@ A family web app (four people: Dima and Toma are admins, Jegor and Ania are kids
 Read `docs/SPEC.md` before changing behaviour, and pick work from `docs/TASKS.md`.
 
 ## Stack
-- Next.js 16 (App Router, TypeScript, React 19) — deploys to AWS Amplify Hosting (SSR) and runs as a plain Node server.
+- Next.js 16 (App Router, TypeScript, React 19) — deploys to AWS Amplify Gen 3 (SSR, `amplify.jsonc`, `aws amplifygen3`; push to `master` = production) and runs as a plain Node server.
 - Login: Apple passkeys only (`@simplewebauthn/*`); sessions in an encrypted cookie (`iron-session`).
 - Data: each person's own Google account (their calendars + a "Family Scheduler – <name>" spreadsheet) and one fully encrypted system spreadsheet reached with a service account.
 - PDF: `@react-pdf/renderer` with bundled Inter / Space Grotesk TTFs in `assets/fonts` (Polish glyphs).

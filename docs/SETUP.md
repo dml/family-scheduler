@@ -19,12 +19,15 @@ Passkeys work on `http://localhost` (RP_ID=localhost). Open `/setup` (or a seede
 5. **System sheet**: in Dima's Drive create an empty spreadsheet "Family Scheduler – System", share it as Editor with the service account's email (and Toma). Its ID (from the URL) → `SYSTEM_SHEET_ID`. The app creates tabs `t1`…`t7` on first use.
 6. Set `DATA_BACKEND=google`.
 
-## AWS Amplify
-1. Amplify Hosting → New app → connect the Git repo (branch `main`). Amplify detects Next.js; `amplify.yml` in the repo is used.
-2. Environment variables: everything in `.env.example` with production values (`APP_URL=https://<domain>`, `RP_ID=<domain>`). Mark secrets as secrets where Amplify offers it.
-3. `amplify.yml` writes the variables into `.env.production` during the build, because Amplify SSR does not expose them at runtime.
+## AWS Amplify (Gen 3)
+Needs the latest AWS CLI v2 (`aws amplifygen3 help` must work) and `aws login`.
+1. In the repo: `aws amplifygen3 create --name family-scheduler` (writes `amplify.jsonc`, creates the `preview` and `production` environments), then `aws amplifygen3 deploy` for a first preview.
+2. Variables, per environment (`-e production`, `-e preview`): everything in `.env.example` with that environment's values (`APP_URL=https://<domain>`, `RP_ID=<domain>`, `DATA_BACKEND=google`). Secrets go on stdin: `printf %s "$VALUE" | aws amplifygen3 var set NAME --secret -e production`. They apply from the next deploy.
+3. Custom domain: `aws amplifygen3 domain add <domain> -e production --dns-type manual`, add the printed records at the DNS provider (Cloudflare: **DNS only**, no proxy), then `aws amplifygen3 domain verify <domain> --watch --timeout 30m`.
 4. Choose the final domain **before** anyone registers a passkey: passkeys are bound to `RP_ID`.
-5. After the first deploy open `/setup`, register Dima with `SETUP_CODE`, connect Google, then invite the others from `/admin`.
+5. Add `https://<domain>/api/google/callback` to the OAuth client's authorized redirect URIs.
+6. Git deploys: `aws amplifygen3 app edit --git . --git-branch master` (needs the Amplify Gen 3 GitHub App on the repo owner). Push to `master` → production; other branches and PRs → preview.
+7. After the first production deploy open `/setup`, register Dima with `SETUP_CODE`, connect Google, then invite the others from `/admin`.
 
 ## Claude Code (MCP)
 ```bash

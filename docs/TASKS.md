@@ -21,9 +21,10 @@ Status at hand-over: everything marked ✅ exists and was smoke-tested locally (
 5. Add an integration smoke script (`scripts/google-smoke.ts`) that exercises the Google data source for one user.
 
 ## Phase 2 — deploy to Amplify
-1. Create the Amplify app from the repo; set env vars/secrets (list in `.env.example`); confirm `amplify.yml` writes them to `.env.production`.
-2. Set `APP_URL`/`RP_ID` to the Amplify domain (or a custom domain — passkeys are bound to `RP_ID`, so pick the final domain before family members register).
-3. Add the Amplify callback URL to the OAuth client's authorized redirect URIs.
+1. ✅ Amplify Gen 3 app `family-scheduler` (`amplify.jsonc`); variables and secrets set with `aws amplifygen3 var set`.
+2. ✅ `APP_URL`/`RP_ID` = `family.larkin.link` in production (custom domain, Cloudflare DNS only); preview uses its own amplify.app URL.
+3. ✅ Production callback URL added to the OAuth client's authorized redirect URIs.
+3a. ✅ Git deploys: push to `master` → production, other branches/PRs → preview.
 4. Check `/api/pdf` on Amplify (fonts traced via `outputFileTracingIncludes`; react-pdf is a server external package).
 5. Connect Claude Code: `npm run mcp:token` against production env, then `claude mcp add --transport http …`.
 

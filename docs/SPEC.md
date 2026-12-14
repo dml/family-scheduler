@@ -104,7 +104,13 @@ Implementation: `buildSheetModel()` (unit-free fractions) → `WeeklySheet.tsx` 
 Tools: `list_people`, `get_week`, `add_item`, `add_recurring_duty`, `set_timetable`, `add_question`, `add_long_task`, `add_event`, `complete_item`, `undo_tick`, `list_suggestions`, `approve_suggestion`, `adjust_points`, `get_pdf_link` (24 h signed link), `list_family_events`, `check_conflicts`, `add_family_event`, `update_family_event`, `delete_family_event`. `add_event` and the family tools return conflicts instead of writing unless `force: true`.
 
 ## 7. Hosting and secrets
-- AWS Amplify Hosting (SSR). `amplify.yml` writes the server's env vars into `.env.production` at build time (Amplify does not pass them at runtime).
+- **AWS Amplify Gen 3** (SSR), app `family-scheduler` in `us-east-1` (console: Amplify Gen 3 → Apps, not the classic "All apps" list). Managed with the AWS CLI's `aws amplifygen3`.
+- Build settings live in `amplify.jsonc` (committed): install `npm ci`, build `npx @aws-amplifygen3/adapter-nextjs`, output `.amplify/` (gitignored). The build runs on AWS from the repository.
+- Environments: `production` → `https://family.larkin.link` (also `family-scheduler.amplify.app`); `preview` → `https://preview-iak7--family-scheduler.amplify.app`. The custom domain's DNS records are at Cloudflare, **DNS only** (no proxy); Amplify issues and renews the certificate.
+- Deploys: GitHub `dml/family-scheduler` is connected — a push to `master` deploys production, any other branch or pull request deploys preview. `aws amplifygen3 deploy [-e production]` uploads the working tree by hand.
+- Variables are set per environment with `aws amplifygen3 var set NAME value -e <env>` (secrets: `printf %s "$V" | aws amplifygen3 var set NAME --secret -e <env>`); the server reads them at runtime and they apply from the next deploy. Nothing goes into `amplify.jsonc` or `.env.production`.
+- `APP_URL`/`RP_ID` differ per environment, and passkeys work only on their `RP_ID` domain. Amplify's filesystem is read-only, so deployed environments need `DATA_BACKEND=google` with the four Google values.
+- Runtime and build logs: `aws amplifygen3 logs get -e <env>` (`--log-type build -d <deploymentId>` for a build).
 - Google Cloud: OAuth client (Web), consent screen **In production** (unverified is fine; Testing mode expires refresh tokens after 7 days), service account for the system sheet.
 - Local development: `DATA_BACKEND=local` keeps the same encrypted cells in `.data/system.json` and personal data in `.data/people/*.json`.
 
