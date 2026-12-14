@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { overlaps, withoutCopies } from '@/lib/domain/events';
+import { occurrences, overlaps, withoutCopies } from '@/lib/domain/events';
 
 const at = (date: string, start: string, end: string) => ({ title: 't', date, start, end });
 
@@ -28,5 +28,20 @@ describe('withoutCopies', () => {
       { id: 'c', title: 'no uid', date: '2026-12-16' },
     ];
     expect(withoutCopies(own, fam).map((e) => e.id)).toEqual(['b', 'c']);
+  });
+});
+
+describe('occurrences', () => {
+  const skate = { title: 'Skatepark', date: '2026-12-15', start: '15:30', end: '17:30' }; // Tuesday
+
+  it('expands a weekly series on the chosen weekdays, starting on the first match', () => {
+    const dates = occurrences({ ...skate, repeat: { weekdays: [1, 3], until: '2026-12-28' } }).map((o) => o.date);
+    expect(dates).toEqual(['2026-12-16', '2026-12-21', '2026-12-23', '2026-12-28']);
+  });
+
+  it('returns a single event unchanged and refuses bad ranges', () => {
+    expect(occurrences(skate)).toEqual([skate]);
+    expect(() => occurrences({ ...skate, repeat: { weekdays: [1], until: '2028-01-01' } })).toThrow(/year/);
+    expect(() => occurrences({ ...skate, repeat: { weekdays: [1], until: '2026-12-20' } })).toThrow(/No repeat weekday/);
   });
 });

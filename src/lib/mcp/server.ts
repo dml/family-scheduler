@@ -4,6 +4,7 @@ import { sealData } from 'iron-session';
 import { z } from 'zod';
 import { todayIn, weekIdOf } from '../domain/week';
 import { env } from '../env';
+import type { Services } from '../factory';
 import { getServices } from '../server';
 import type { User } from '../system/repo';
 
@@ -23,12 +24,15 @@ const eventShape = {
   end: time.optional(),
   allDay: z.boolean().optional(),
   endDate: date.optional().describe('Last day (inclusive) of an all-day / multi-day event'),
+  repeat: z
+    .object({ weekdays: z.array(z.number().int().min(1).max(7)).min(1).describe('1=Mon … 7=Sun'), until: date.describe('Last day of the series (inclusive, max 1 year)') })
+    .optional()
+    .describe('Weekly repeating event, e.g. trainings'),
 };
 
 const json = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] });
 
-export function createMcpServer(actor: User): McpServer {
-  const { repo, weeks } = getServices();
+export function createMcpServer(actor: User, { repo, weeks }: Pick<Services, 'repo' | 'weeks'> = getServices()): McpServer {
   const thisWeek = () => weekIdOf(todayIn(env().APP_TIMEZONE));
   const server = new McpServer({ name: 'family-scheduler', version: '0.1.0' });
 
@@ -89,10 +93,31 @@ export function createMcpServer(actor: User): McpServer {
     'add_event',
     {
       description:
-        "Add an event to the person's chosen Google calendar. If the person is already busy then, nothing is added and the conflicts are returned; ask the user, then call again with force: true.",
+        "Add an event (optionally weekly repeating) to the person's chosen Google calendar. Travel time is part of the event: start earlier by the travel time and say so in the title, e.g. 'Skatepark (w tym 30 min dojazdu)'. If the person is already busy then, nothing is added and the conflicts are returned; ask the user, then call again with force: true.",
       inputSchema: { personId: z.string(), ...eventShape, force: z.boolean().optional() },
     },
     async ({ personId, force, ...e }) => json(await weeks.addEvent(actor, personId, e, force)),
+  );
+
+  server.registerTool(
+    'list_events',
+    {
+      description: "List events on a person's own shown calendars between two dates (inclusive), with id and calendarId. Repeating events come back as separate occurrences. Family events: list_family_events.",
+      inputSchema: { personId: z.string(), from: date, to: date },
+    },
+    async ({ personId, from, to }) => json(await weeks.listEvents(actor, personId, from, to)),
+  );
+
+  server.registerTool(
+    'delete_event',
+    {
+      description: "Delete an event from a person's own calendar (id and calendarId from list_events). For an occurrence of a repeating event only that occurrence is cancelled. Family events: delete_family_event.",
+      inputSchema: { personId: z.string(), calendarId: z.string(), eventId: z.string() },
+    },
+    async ({ personId, calendarId, eventId }) => {
+      await weeks.deleteEvent(actor, personId, calendarId, eventId);
+      return json({ deleted: eventId });
+    },
   );
 
   server.registerTool(
@@ -111,7 +136,7 @@ export function createMcpServer(actor: User): McpServer {
     'add_family_event',
     {
       description:
-        'Add an event to the shared family calendar for some family members (e.g. a vacation for everyone, a lesson for two). Google invites them and puts it on their calendars. If anyone is busy, nothing is added and the conflicts are returned; ask the user, then call again with force: true.',
+        'Add an event to the shared family calendar for some family members (e.g. a vacation for everyone, a lesson for two). Google invites them and puts it on their calendars; people without a Google account are left out and listed in `skipped`. If anyone is busy, nothing is added and the conflicts are returned; ask the user, then call again with force: true.',
       inputSchema: { personIds: z.array(z.string()).min(1), ...eventShape, force: z.boolean().optional() },
     },
     async ({ force, ...input }) => json(await weeks.addFamilyEvent(actor, input, force)),

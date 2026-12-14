@@ -1,6 +1,6 @@
 import type { NewItem, PersonalDataSource } from '../data/personal';
 import { expandTemplates } from '../domain/templates';
-import { overlaps, withoutCopies } from '../domain/events';
+import { occurrences, overlaps, withoutCopies } from '../domain/events';
 import type { CalEvent, EventInput, ISODate, Item, Lesson, LongTask, Question, Template, WeekData } from '../domain/types';
 import { weekDates } from '../domain/week';
 import type { Repo, User } from '../system/repo';
@@ -22,8 +22,11 @@ export interface ConflictCheck {
   conflicts: Conflict[];
   unchecked: string[];
 }
-/** Either the written event, or (nothing written) the conflicts to show before trying again with `force`. */
-export type WriteResult = { event: CalEvent } | ConflictCheck;
+/**
+ * Either the written event, or (nothing written) the conflicts to show before trying again with `force`.
+ * `skipped`: family members left out of a family event because they have no Google account yet.
+ */
+export type WriteResult = ({ event: CalEvent } | ConflictCheck) & { skipped?: string[] };
 
 /**
  * Business rules on top of the data sources. Every method takes the acting user first and
@@ -159,6 +162,19 @@ export class WeekService {
     return { event: await this.personal.addEvent(target.id, e) };
   }
 
+  /** Events on the person's own shown calendars (not the family calendar) between two dates, inclusive. */
+  async listEvents(actor: User, targetId: string, from: ISODate, to: ISODate): Promise<CalEvent[]> {
+    const target = await this.target(actor, targetId, 'view');
+    return this.personal.readEvents(target.id, from, to);
+  }
+
+  /** Deletes one event (or one occurrence of a series) from the person's own calendar. Family events: deleteFamilyEvent. */
+  async deleteEvent(actor: User, targetId: string, calendarId: string, eventId: string): Promise<void> {
+    const target = await this.target(actor, targetId, 'edit');
+    if (calendarId === (await this.familyCalendar())?.calendarId) throw new Error('To wydarzenie rodzinne — użyj delete_family_event');
+    await this.personal.deleteEvent(target.id, calendarId, eventId);
+  }
+
   // ---- family calendar ------------------------------------------------------
   // One calendar on an admin's Google account; each event's guests are the family members it is for.
   // Google copies the event onto every guest's calendar and keeps the copies in sync.
@@ -197,8 +213,9 @@ export class WeekService {
    * `unchecked` names people whose calendars could not be read (e.g. Google not connected yet).
    */
   async checkConflicts(actor: User, personIds: string[], e: EventInput, ignoreUid?: string): Promise<ConflictCheck> {
-    const from = e.date;
-    const to = e.endDate ?? e.date;
+    const occ = occurrences(e);
+    const from = occ[0].date;
+    const to = occ.map((o) => o.endDate ?? o.date).reduce((a, b) => (a > b ? a : b));
     const family = await this.familyEvents(from, to);
     const out: ConflictCheck = { conflicts: [], unchecked: [] };
     for (const id of personIds) {
@@ -212,7 +229,7 @@ export class WeekService {
         own = [];
       }
       for (const ev of [...withoutCopies(own, mine), ...mine]) {
-        if ((!ignoreUid || ev.uid !== ignoreUid) && overlaps(e, ev)) {
+        if ((!ignoreUid || ev.uid !== ignoreUid) && occ.some((o) => overlaps(o, ev))) {
           out.conflicts.push({ personId: id, name: person.name, title: ev.title, date: ev.date, start: ev.start, end: ev.end, allDay: ev.allDay, endDate: ev.endDate });
         }
       }
@@ -247,14 +264,16 @@ export class WeekService {
     assert(isAdmin(actor), FAMILY_ADMIN_ONLY);
     const fam = await this.requireFamilyCalendar();
     if (!personIds.length) throw new Error('Wybierz co najmniej jedną osobę');
-    const emails = await Promise.all(
-      personIds.map(async (id) => {
-        const person = await this.target(actor, id, 'view');
-        const link = await this.repo.getGoogleLink(id);
-        if (!link?.googleEmail) throw new Error(`${person.name} nie ma jeszcze połączonego konta Google`);
-        return link.googleEmail;
-      }),
-    );
+    const guests: { id: string; email: string }[] = [];
+    const skipped: string[] = [];
+    for (const id of personIds) {
+      const person = await this.target(actor, id, 'view');
+      const email = (await this.repo.getGoogleLink(id))?.googleEmail;
+      if (email) guests.push({ id, email });
+      else skipped.push(person.name);
+    }
+    if (!guests.length) throw new Error(`${skipped.join(', ')}: brak połączonego konta Google`);
+    const extra = skipped.length ? { skipped } : {};
     let ignoreUid: string | undefined;
     if (eventId) {
       const existing = await this.personal.getEvent(fam.ownerId, fam.calendarId, eventId);
@@ -262,10 +281,11 @@ export class WeekService {
       ignoreUid = existing.uid;
     }
     if (!force) {
-      const check = await this.checkConflicts(actor, personIds, e, ignoreUid);
-      if (check.conflicts.length || check.unchecked.length) return check;
+      const check = await this.checkConflicts(actor, guests.map((g) => g.id), e, ignoreUid);
+      if (check.conflicts.length || check.unchecked.length) return { ...check, ...extra };
     }
-    return { event: await this.personal.writeEvent(fam.ownerId, fam.calendarId, e, emails, eventId) };
+    const event = await this.personal.writeEvent(fam.ownerId, fam.calendarId, e, guests.map((g) => g.email), eventId);
+    return { event, ...extra };
   }
 
   async adjustPoints(actor: User, targetId: string, delta: number, reason: string) {

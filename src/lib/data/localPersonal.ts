@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { occurrences } from '../domain/events';
 import type { CalEvent, EventInput, ISODate, Item, Lesson, LongTask, Question, Template } from '../domain/types';
 import type { NewItem, PersonalDataSource, PersonalWeekRaw } from './personal';
 
@@ -123,9 +124,9 @@ export class LocalPersonalData implements PersonalDataSource {
   addEvent(userId: string, e: EventInput) {
     return this.mutate(userId, (d) => {
       const id = randomUUID();
-      const out: CalEvent = { ...e, id, uid: id, calendarId: 'local' };
-      d.events.push(out);
-      return out;
+      const all = series(e, id, 'local');
+      d.events.push(...all);
+      return { ...all[0], repeat: e.repeat };
     });
   }
   async listCalendars() {
@@ -168,15 +169,22 @@ export class LocalPersonalData implements PersonalDataSource {
   async writeEvent(userId: string, calendarId: string, e: EventInput, attendeeEmails: string[], eventId?: string) {
     const events = await this.loadCal(userId, calendarId);
     const id = eventId ?? randomUUID();
+    if (e.repeat && eventId) throw new Error('Updating a repeating event is not supported locally'); // shortcut: dev store only; Google handles it
     const out: CalEvent = { ...e, id, uid: id, calendarId, attendeeEmails };
     const i = events.findIndex((x) => x.id === id);
     if (eventId && i < 0) throw new Error(`Event ${eventId} not found`);
     if (i >= 0) events[i] = out;
-    else events.push(out);
+    else events.push(...series(e, id, calendarId).map((x) => ({ ...x, attendeeEmails })));
     await this.saveCal(userId, calendarId, events);
-    return out;
+    return { ...out, id: e.repeat ? `${id}_${out.date}` : id };
   }
   async deleteEvent(userId: string, calendarId: string, eventId: string) {
     await this.saveCal(userId, calendarId, (await this.loadCal(userId, calendarId)).filter((e) => e.id !== eventId));
   }
+}
+
+/** Stores a series like Google's expanded instances: one event per occurrence, ids `<id>_<date>`, shared uid. */
+function series(e: EventInput, id: string, calendarId: string): CalEvent[] {
+  if (!e.repeat) return [{ ...e, id, uid: id, calendarId }];
+  return occurrences(e).map((o) => ({ ...o, repeat: undefined, id: `${id}_${o.date}`, uid: id, calendarId }));
 }

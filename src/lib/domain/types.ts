@@ -29,10 +29,12 @@ export interface CalEvent {
   attendeeIds?: string[];
   /** True for events from the shared family calendar. */
   family?: boolean;
+  /** Weekly series when writing (weekdays 1 = Mon … 7 = Sun, until inclusive); read back as separate occurrences. */
+  repeat?: { weekdays: number[]; until: ISODate };
 }
 
 /** What the app writes to a calendar: an event without the ids the calendar assigns. */
-export type EventInput = Pick<CalEvent, 'title' | 'date' | 'start' | 'end' | 'allDay' | 'endDate'>;
+export type EventInput = Pick<CalEvent, 'title' | 'date' | 'start' | 'end' | 'allDay' | 'endDate' | 'repeat'>;
 
 /** A recurring duty, e.g. "Pościel łóżko" Mon–Fri 7:00–7:15. Points live in the system sheet, not here. */
 export interface Template {

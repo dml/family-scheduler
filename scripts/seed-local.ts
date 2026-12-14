@@ -26,7 +26,8 @@ const existing = await repo.listUsers();
 for (const f of family) {
   const user = existing.find((u) => u.name === f.name) ?? (await repo.createUser(f));
   // A placeholder email so family events (guests are matched by email) work without Google.
-  if (!(await repo.getGoogleLink(user.id))?.googleEmail) await repo.upsertGoogleLink(user.id, { googleEmail: `${f.name.toLowerCase()}@example.local` });
+  // Ania has no Google account in real life, so she gets none (family events skip her).
+  if (f.name !== 'Ania' && !(await repo.getGoogleLink(user.id))?.googleEmail) await repo.upsertGoogleLink(user.id, { googleEmail: `${f.name.toLowerCase()}@example.local` });
   const code = await repo.createInvite(user.id);
   console.log(`${f.name.padEnd(6)} ${f.role.padEnd(5)} ${e.APP_URL}/invite/${code}`);
   if (f.name === 'Jegor') {
@@ -41,4 +42,7 @@ for (const f of family) {
     for (const [ref, pts] of Object.entries(samplePointValues)) await repo.setConfig(`points:${ref}`, pts);
   }
 }
+const dima = (await repo.listUsers()).find((u) => u.name === 'Dima')!;
+if (!(await repo.getConfig('family:calendar'))) await repo.setConfig('family:calendar', { ownerId: dima.id, calendarId: 'family' });
+
 console.log('\nSample week: 2026-W51 (open /week?week=2026-W51 after signing in).');

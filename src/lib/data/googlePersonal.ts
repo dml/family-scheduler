@@ -3,6 +3,7 @@ import { calendar, type calendar_v3 } from '@googleapis/calendar';
 import { sheets, type sheets_v4 } from '@googleapis/sheets';
 import type { OAuth2Client } from 'google-auth-library';
 import type { CalEvent, EventInput, ISODate, Item, Lesson, LongTask, Question, Template } from '../domain/types';
+import { occurrences } from '../domain/events';
 import { addDays, localDateTime } from '../domain/week';
 import { userClient } from '../google/oauth';
 import type { Repo } from '../system/repo';
@@ -164,19 +165,24 @@ export class GooglePersonalData implements PersonalDataSource {
     return this.listWith((await this.clients(userId)).calApi, calendarId, from, to);
   }
   private async listWith(calApi: calendar_v3.Calendar, calendarId: string, from: ISODate, to: ISODate): Promise<CalEvent[]> {
-    const res = await calApi.events.list({
-      calendarId,
-      timeMin: `${addDays(from, -1)}T00:00:00Z`,
-      timeMax: `${addDays(to, 2)}T00:00:00Z`,
-      singleEvents: true,
-      orderBy: 'startTime',
-      maxResults: 250,
-    });
     const events: CalEvent[] = [];
-    for (const ev of res.data.items ?? []) {
-      const mapped = this.mapEvent(ev, calendarId);
-      if (mapped && mapped.date <= to && (mapped.endDate ?? mapped.date) >= from) events.push(mapped);
-    }
+    let pageToken: string | undefined;
+    do {
+      const res = await calApi.events.list({
+        calendarId,
+        timeMin: `${addDays(from, -1)}T00:00:00Z`,
+        timeMax: `${addDays(to, 2)}T00:00:00Z`,
+        singleEvents: true, // recurring series come back as occurrences, each deletable by its own id
+        orderBy: 'startTime',
+        maxResults: 250,
+        pageToken,
+      });
+      for (const ev of res.data.items ?? []) {
+        const mapped = this.mapEvent(ev, calendarId);
+        if (mapped && mapped.date <= to && (mapped.endDate ?? mapped.date) >= from) events.push(mapped);
+      }
+      pageToken = res.data.nextPageToken ?? undefined;
+    } while (pageToken);
     return events;
   }
 
@@ -220,7 +226,14 @@ export class GooglePersonalData implements PersonalDataSource {
     return { ...common, date: s.date, start: s.time, end: e?.time };
   }
 
-  private eventBody(e: EventInput): calendar_v3.Schema$Event {
+  private eventBody(input: EventInput): calendar_v3.Schema$Event {
+    if (input.repeat) {
+      // RFC 5545 always counts DTSTART as an occurrence, so start on the first matching weekday.
+      const e = occurrences(input)[0];
+      const byDay = input.repeat.weekdays.map((d) => ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'][d - 1]).join(',');
+      return { ...this.eventBody(e), recurrence: [`RRULE:FREQ=WEEKLY;BYDAY=${byDay};UNTIL=${input.repeat.until.replaceAll('-', '')}T235959Z`] };
+    }
+    const e = input;
     return e.allDay
       ? { summary: e.title, start: { date: e.date }, end: { date: addDays(e.endDate ?? e.date, 1) } }
       : {

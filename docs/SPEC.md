@@ -67,6 +67,7 @@ Tabs are neutral (`t1`…`t7`); every row is ONE encrypted cell.
 - Each family event's **guests are the family members it is for** (matched by `googleLinks.googleEmail`). Google invites them, copies the event onto their own calendars and keeps the copies in sync; the app never syncs anything itself.
 - A person's week shows the family events they are a guest of, in a neutral colour (web and PDF); their own guest copy (same iCalUID) is dropped so nothing shows twice. Declined invitations are left out.
 - Only admins add, change and delete family events (`/family`, MCP).
+- Family members without a Google account yet are left out of the guests and reported as `skipped`; the event is written for the rest.
 - **Collision check (warn, not block)**: before writing a family event or a person's own event, the app looks for overlaps in each person's shown calendars plus the family events they are a guest of. If anyone is busy, nothing is written and the conflicts come back; the admin confirms with "Dodaj mimo to" (`force`). Touching edges don't count; all-day events block whole days. Events created directly in Google Calendar are not checked when made, but count as busy afterwards.
 
 ### Encryption
@@ -102,7 +103,10 @@ Implementation: `buildSheetModel()` (unit-free fractions) → `WeeklySheet.tsx` 
 
 ## 6. MCP (Claude Code)
 `POST /api/mcp`, stateless Streamable HTTP, `Authorization: Bearer <token>` (created with `npm run mcp:token`).
-Tools: `list_people`, `get_week`, `add_item`, `add_recurring_duty`, `set_timetable`, `add_question`, `add_long_task`, `add_event`, `complete_item`, `undo_tick`, `list_suggestions`, `approve_suggestion`, `adjust_points`, `get_pdf_link` (24 h signed link), `list_family_events`, `check_conflicts`, `add_family_event`, `update_family_event`, `delete_family_event`. `add_event` and the family tools return conflicts instead of writing unless `force: true`.
+Tools: `list_people`, `get_week`, `add_item`, `add_recurring_duty`, `set_timetable`, `add_question`, `add_long_task`, `add_event`, `list_events`, `delete_event`, `complete_item`, `undo_tick`, `list_suggestions`, `approve_suggestion`, `adjust_points`, `get_pdf_link` (24 h signed link), `list_family_events`, `check_conflicts`, `add_family_event`, `update_family_event`, `delete_family_event`. `add_event` and the family tools return conflicts instead of writing unless `force: true`.
+- Events take an optional `repeat: { weekdays, until }` (weekly, at most a year): Google stores an RRULE series and the app reads it back as occurrences; the conflict check covers every occurrence. Deleting an occurrence (`delete_event` with its id) cancels only that one.
+- Travel time is part of the event: it starts earlier by the travel time and the title says so (e.g. "Skatepark (w tym 30 min dojazdu)").
+- Tests: `tests/mcp.test.ts` runs the tools over an in-memory MCP connection.
 
 ## 7. Hosting and secrets
 - **AWS Amplify Gen 3** (SSR), app `family-scheduler` in `us-east-1` (console: Amplify Gen 3 → Apps, not the classic "All apps" list). Managed with the AWS CLI's `aws amplifygen3`.

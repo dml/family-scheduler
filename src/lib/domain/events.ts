@@ -1,5 +1,5 @@
 import type { CalEvent, EventInput } from './types';
-import { addDays } from './week';
+import { addDays, weekdayIndex } from './week';
 
 const pad = (t: string) => t.padStart(5, '0'); // '7:00' → '07:00', so keys compare as strings
 
@@ -20,4 +20,23 @@ export function overlaps(a: EventInput, b: EventInput): boolean {
 export function withoutCopies(events: CalEvent[], keep: CalEvent[]): CalEvent[] {
   const uids = new Set(keep.map((e) => e.uid).filter(Boolean));
   return events.filter((e) => !e.uid || !uids.has(e.uid));
+}
+
+/** A weekly series as dated single events from `date` to `repeat.until` (no repeat → just `e`). */
+export function occurrences(e: EventInput): EventInput[] {
+  if (!e.repeat) return [e];
+  const { weekdays, until } = e.repeat;
+  if (!weekdays.length) throw new Error('repeat.weekdays is empty');
+  if (until < e.date || until > addDays(e.date, 366)) throw new Error('repeat.until must be within a year after date');
+  const span = e.endDate ? daysBetween(e.date, e.endDate) : 0;
+  const out: EventInput[] = [];
+  for (let d = e.date; d <= until; d = addDays(d, 1)) {
+    if (weekdays.includes(weekdayIndex(d) + 1)) out.push({ ...e, date: d, endDate: e.endDate ? addDays(d, span) : undefined, repeat: undefined });
+  }
+  if (!out.length) throw new Error('No repeat weekday falls between date and repeat.until');
+  return out;
+}
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 }

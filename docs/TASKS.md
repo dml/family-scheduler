@@ -36,6 +36,7 @@ Status at hand-over: everything marked ✅ exists and was smoke-tested locally (
 5. **Printing for both kids at once**: `/api/pdf?people=<jegor>,<ania>` button on `/week` for admins.
 6. Undo-tick button for admins on done blocks in `/week`.
 7. ✅ **Family calendar**: shared events with chosen family members as Google guests, collision warnings, `/family` page, MCP tools (SPEC § 3 "Family calendar").
+8. ✅ **MCP events**: weekly repeating events, `list_events` / `delete_event` on a person's own calendars, family events skip people without Google (SPEC § 6).
 
 ## Phase 4 — polish and hardening
 1. Rate-limit the sign-in and invite endpoints; add CSRF check (Origin header) to JSON POST routes.
