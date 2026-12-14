@@ -38,8 +38,9 @@ export async function exchangeCode(code: string): Promise<{ refreshToken: string
   if (!tokens.refresh_token) throw new Error('Google did not return a refresh token; remove the app at myaccount.google.com/permissions and connect again');
   if (!tokens.id_token) throw new Error('Google did not return an ID token');
   const ticket = await client.verifyIdToken({ idToken: tokens.id_token, audience: env().GOOGLE_CLIENT_ID });
-  const email = ticket.getPayload()?.email;
-  if (!email) throw new Error('Google account has no email');
+  const payload = ticket.getPayload();
+  if (!payload?.email || !payload.email_verified) throw new Error('Google account has no verified email');
+  const email = payload.email;
   return { refreshToken: tokens.refresh_token, email };
 }
 

@@ -8,7 +8,7 @@ npm run gen:secrets          # paste SESSION_SECRET, APP_ENCRYPTION_KEY, SETUP_C
 npm run seed:local           # optional: sample family + Jegor's week, prints invite links
 npm run dev                  # http://localhost:3000
 ```
-Passkeys work on `http://localhost` (RP_ID=localhost). Open `/setup` (or a seeded invite link) in Safari/Chrome and create a passkey. Sample week: `/week?week=2026-W51`.
+With `DATA_BACKEND=local` there is no Google: `/login` has a "sign in as" picker, and seeded invite links sign in directly. Sample week: `/week?week=2026-W51`.
 
 ## Google Cloud (production data)
 1. Create a Google Cloud project; enable **Google Calendar API**, **Google Sheets API** and **Google Drive API**.
@@ -22,9 +22,9 @@ Passkeys work on `http://localhost` (RP_ID=localhost). Open `/setup` (or a seede
 ## AWS Amplify (Gen 3)
 Needs the latest AWS CLI v2 (`aws amplifygen3 help` must work) and `aws login`.
 1. In the repo: `aws amplifygen3 create --name family-scheduler` (writes `amplify.jsonc`, creates the `preview` and `production` environments), then `aws amplifygen3 deploy` for a first preview.
-2. Variables, per environment (`-e production`, `-e preview`): everything in `.env.example` with that environment's values (`APP_URL=https://<domain>`, `RP_ID=<domain>`, `DATA_BACKEND=google`). Secrets go on stdin: `printf %s "$VALUE" | aws amplifygen3 var set NAME --secret -e production`. They apply from the next deploy.
+2. Variables, per environment (`-e production`, `-e preview`): everything in `.env.example` with that environment's values (`APP_URL=https://<domain>`, `DATA_BACKEND=google`). Secrets go on stdin: `printf %s "$VALUE" | aws amplifygen3 var set NAME --secret -e production`. They apply from the next deploy.
 3. Custom domain: `aws amplifygen3 domain add <domain> -e production --dns-type manual`, add the printed records at the DNS provider (Cloudflare: **DNS only**, no proxy), then `aws amplifygen3 domain verify <domain> --watch --timeout 30m`.
-4. Choose the final domain **before** anyone registers a passkey: passkeys are bound to `RP_ID`.
+4. Each environment's `https://<domain>/api/google/callback` must be in the OAuth client's authorized redirect URIs, or sign-in fails there.
 5. Add `https://<domain>/api/google/callback` to the OAuth client's authorized redirect URIs.
 6. Git deploys: `aws amplifygen3 app edit --git . --git-branch master` (needs the Amplify Gen 3 GitHub App on the repo owner). Push to `master` → production; other branches and PRs → preview.
 7. After the first production deploy open `/setup`, register Dima with `SETUP_CODE`, connect Google, then invite the others from `/admin`.

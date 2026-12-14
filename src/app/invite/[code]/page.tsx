@@ -1,4 +1,3 @@
-import { PasskeyRegister } from '@/components/PasskeyButtons';
 import { getServices } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -19,8 +18,8 @@ export default async function InvitePage({ params }: { params: Promise<{ code: s
   return (
     <main className="narrow stack">
       <h1>Cześć, {user.name}!</h1>
-      <p className="muted">Utwórz klucz dostępu na swoim urządzeniu. Potem połączysz swoje konto Google.</p>
-      <PasskeyRegister mode="invite" code={code} />
+      <p className="muted">Zaloguj się swoim kontem Google. Od teraz to nim będziesz się logować, a Twoje kalendarze i arkusz z zadaniami zostaną na tym koncie.</p>
+      <a className="button primary" href={`/api/google/connect?invite=${encodeURIComponent(code)}`}>Zaloguj przez Google</a>
     </main>
   );
 }

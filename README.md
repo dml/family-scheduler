@@ -2,8 +2,8 @@
 
 Weekly calendars and to-dos for our family of four, with a printable two-page weekly sheet per kid and an MCP server for Claude Code.
 
-- Login with Apple passkeys; each person's calendars and task sheet stay in their own Google account.
-- App data (users, passkeys, Google tokens, points, approvals) lives in one fully encrypted Google Sheet.
+- Login with Google (invite-only); each person's calendars and task sheet stay in their own Google account.
+- App data (users, Google tokens, points, approvals) lives in one fully encrypted Google Sheet.
 - Printed sheet (landscape A4): hour-grid week calendar, questions of the day, long-task Gantt; answers on page 2. No points on paper.
 - Next.js 16 on AWS Amplify; portable to a self-hosted Node server.
 

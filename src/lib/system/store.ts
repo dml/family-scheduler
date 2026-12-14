@@ -1,6 +1,7 @@
 import { decryptCell, encryptCell, type KeyRing } from '../crypto/cells';
 import type { RowStore } from './rowStore';
 
+/** 'passkeys' is unused since login moved to Google; kept so old rows still decrypt and rotate. */
 export type SystemTab = 'users' | 'invites' | 'passkeys' | 'googleLinks' | 'points' | 'approvals' | 'config';
 
 export interface Row<T> {

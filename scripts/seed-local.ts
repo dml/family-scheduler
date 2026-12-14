@@ -1,6 +1,6 @@
 /**
  * Local development only (DATA_BACKEND=local): adds the family and Jegor's sample week to .data/.
- * Users are created as "invited"; open the printed invite links to register passkeys.
+ * Users are created as "invited"; open the printed invite links (or use the /login picker) to sign in.
  *   npm run seed:local
  */
 import { LocalPersonalData } from '../src/lib/data/localPersonal';

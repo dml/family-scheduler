@@ -22,15 +22,6 @@ export interface Invite {
   usedAt?: string;
 }
 
-export interface Passkey {
-  credentialId: string; // base64url
-  userId: string;
-  publicKey: string; // base64url
-  counter: number;
-  transports?: string[];
-  createdAt: string;
-}
-
 export interface GoogleLink {
   userId: string;
   googleEmail: string;
@@ -130,21 +121,6 @@ export class Repo {
   async markInviteUsed(id: string): Promise<void> {
     const row = await this.store.find<Invite>('invites', (i) => i.id === id);
     if (row) await this.store.update('invites', row.index, { ...row.value, usedAt: now() });
-  }
-
-  // ---- passkeys ----------------------------------------------------------
-  async addPasskey(p: Omit<Passkey, 'createdAt'>): Promise<void> {
-    await this.store.insert<Passkey>('passkeys', { ...p, createdAt: now() });
-  }
-  async getPasskey(credentialId: string): Promise<Passkey | undefined> {
-    return (await this.store.find<Passkey>('passkeys', (p) => p.credentialId === credentialId))?.value;
-  }
-  async listPasskeys(userId: string): Promise<Passkey[]> {
-    return (await this.store.list<Passkey>('passkeys')).map((r) => r.value).filter((p) => p.userId === userId);
-  }
-  async updatePasskeyCounter(credentialId: string, counter: number): Promise<void> {
-    const row = await this.store.find<Passkey>('passkeys', (p) => p.credentialId === credentialId);
-    if (row) await this.store.update('passkeys', row.index, { ...row.value, counter });
   }
 
   // ---- google links ------------------------------------------------------

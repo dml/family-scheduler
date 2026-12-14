@@ -1,31 +1,38 @@
-import { currentUser, getSession } from '@/lib/auth/session';
+import { LoginError, resolveLogin } from '@/lib/auth/googleLogin';
+import { getSession } from '@/lib/auth/session';
 import { env } from '@/lib/env';
 import { exchangeCode } from '@/lib/google/oauth';
 import { getServices } from '@/lib/server';
 
 export const runtime = 'nodejs';
 
-/** Google redirects here after consent: store the encrypted refresh token, create the task sheet. */
+/** Google redirects here: work out who signed in, store the encrypted refresh token, start the session. */
 export async function GET(req: Request) {
   const e = env();
   const url = new URL(req.url);
-  const user = await currentUser();
-  if (!user) return Response.redirect(`${e.APP_URL}/login`, 303);
-
   const session = await getSession();
   const state = url.searchParams.get('state');
   const code = url.searchParams.get('code');
-  if (!state || state !== session.oauthState || !code) return Response.redirect(`${e.APP_URL}/connect?error=state`, 303);
-  session.oauthState = undefined;
+  const fail = (message: string) => Response.redirect(`${e.APP_URL}/login?error=${encodeURIComponent(message)}`, 303);
+  if (!state || state !== session.oauthState || !code) return fail('Logowanie przerwane, spróbuj jeszcze raz');
+
+  const { inviteCode, setupName } = session;
+  Object.assign(session, { oauthState: undefined, inviteCode: undefined, setupName: undefined });
   await session.save();
 
+  const { repo, personal } = getServices();
+  let next = '/week';
   try {
-    const { repo, personal } = getServices();
     const { refreshToken, email } = await exchangeCode(code);
-    await repo.upsertGoogleLink(user.id, { googleEmail: email, refreshToken });
+    const user = await resolveLogin(repo, { email, signedInUserId: session.userId, inviteCode, setupName });
+    const link = await repo.upsertGoogleLink(user.id, { googleEmail: email, refreshToken });
     await personal.ensureTaskSheet(user.id, user.name);
+    if (!link.readCalendarIds.length) next = '/connect/calendars';
+    session.userId = user.id;
+    await session.save();
   } catch (err) {
-    return Response.redirect(`${e.APP_URL}/connect?error=${encodeURIComponent((err as Error).message)}`, 303);
+    if (err instanceof LoginError) return fail(err.message);
+    return fail(`Nie udało się zalogować: ${(err as Error).message}`);
   }
-  return Response.redirect(`${e.APP_URL}/connect/calendars`, 303);
+  return Response.redirect(`${e.APP_URL}${next}`, 303);
 }

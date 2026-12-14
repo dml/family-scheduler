@@ -4,8 +4,8 @@ Work top to bottom. Each phase ends with `npm test`, `npm run typecheck` and `np
 Status at hand-over: everything marked ✅ exists and was smoke-tested locally (`DATA_BACKEND=local`); Google paths compile but have **not** run against real Google yet.
 
 ## Phase 0 — what the starter already has ✅
-- Encrypted system sheet (AES-256-GCM cells, tab-bound, key rotation), repo with users, invites, passkeys, Google links, hash-chained points, approvals, config.
-- Passkey registration/login routes and pages, first-admin setup, invites (link shown once).
+- Encrypted system sheet (AES-256-GCM cells, tab-bound, key rotation), repo with users, invites, Google links, hash-chained points, approvals, config.
+- Google sign-in (`src/lib/auth/googleLogin.ts`), first-admin setup, invites (link shown once). Passkeys were removed.
 - Per-person Google OAuth, task-sheet creation, calendar listing/reading/writing (`GooglePersonalData`).
 - `WeekService` with permissions, ticks + points, undo, suggestions, recurring duties, timetable, questions, long tasks, events.
 - Weekly sheet PDF matching the mockup; `/api/pdf` (session or signed link).
@@ -22,7 +22,7 @@ Status at hand-over: everything marked ✅ exists and was smoke-tested locally (
 
 ## Phase 2 — deploy to Amplify
 1. ✅ Amplify Gen 3 app `family-scheduler` (`amplify.jsonc`); variables and secrets set with `aws amplifygen3 var set`.
-2. ✅ `APP_URL`/`RP_ID` = `family.larkin.link` in production (custom domain, Cloudflare DNS only); preview uses its own amplify.app URL.
+2. ✅ `APP_URL` = `https://family.larkin.link` in production (custom domain, Cloudflare DNS only); preview uses its own amplify.app URL.
 3. ✅ Production callback URL added to the OAuth client's authorized redirect URIs.
 3a. ✅ Git deploys: push to `master` → production, other branches/PRs → preview.
 4. Check `/api/pdf` on Amplify (fonts traced via `outputFileTracingIncludes`; react-pdf is a server external package).
@@ -38,7 +38,7 @@ Status at hand-over: everything marked ✅ exists and was smoke-tested locally (
 7. ✅ **Family calendar**: shared events with chosen family members as Google guests, collision warnings, `/family` page, MCP tools (SPEC § 3 "Family calendar").
 
 ## Phase 4 — polish and hardening
-1. Rate-limit passkey and invite endpoints; add CSRF check (Origin header) to JSON POST routes.
+1. Rate-limit the sign-in and invite endpoints; add CSRF check (Origin header) to JSON POST routes.
 2. Cache Google reads per request/week (Sheets quota ~60 reads/min/user) and batch the five tab reads with `values.batchGet`.
 3. Short one-line blocks in the PDF sit slightly low; tune vertical centering. Decide the out-of-range and long-task overflow rules (SPEC § 8).
 4. Web `/week`: phone layout (day-by-day view), print button per kid, today highlight.

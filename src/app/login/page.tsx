@@ -1,12 +1,46 @@
-import { PasskeyLogin } from '@/components/PasskeyButtons';
+import { redirect } from 'next/navigation';
+import { getSession } from '@/lib/auth/session';
+import { env } from '@/lib/env';
+import { getServices } from '@/lib/server';
 
-export default function LoginPage() {
+export const dynamic = 'force-dynamic';
+
+/** Local development only (no Google): sign in as any family member. */
+async function devLogin(formData: FormData) {
+  'use server';
+  if (env().DATA_BACKEND !== 'local') return;
+  const { repo } = getServices();
+  const user = await repo.getUser(String(formData.get('userId')));
+  if (!user) return;
+  if (user.status !== 'active') await repo.updateUser(user.id, { status: 'active' });
+  const session = await getSession();
+  session.userId = user.id;
+  await session.save();
+  redirect('/week');
+}
+
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
+  const local = env().DATA_BACKEND === 'local';
+  const users = local ? await getServices().repo.listUsers() : [];
   return (
     <main className="narrow stack">
       <h1>Family Scheduler</h1>
-      <p className="muted">Zaloguj się kluczem dostępu zapisanym na Twoim iPhonie, iPadzie lub Macu.</p>
-      <PasskeyLogin />
-      <p className="muted">Nie masz jeszcze klucza? Poproś rodzica o link z zaproszeniem.</p>
+      {error ? <p className="error" role="alert">{error}</p> : null}
+      <a className="button primary" href="/api/google/connect">Zaloguj przez Google</a>
+      <p className="muted">Pierwszy raz? Otwórz link z zaproszeniem od rodzica i zaloguj się swoim kontem Google.</p>
+      {local ? (
+        <form action={devLogin} className="row">
+          <label>Tryb lokalny: zaloguj jako
+            <select name="userId">
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>{u.name}</option>
+              ))}
+            </select>
+          </label>
+          <button type="submit">Wejdź</button>
+        </form>
+      ) : null}
     </main>
   );
 }

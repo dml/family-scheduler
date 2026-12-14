@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 const schema = z.object({
   APP_URL: z.string().url(),
-  RP_ID: z.string().min(1),
   APP_TIMEZONE: z.string().default('Europe/Warsaw'),
   DATA_BACKEND: z.enum(['local', 'google']).default('local'),
   SESSION_SECRET: z.string().min(32, 'SESSION_SECRET must be at least 32 characters'),

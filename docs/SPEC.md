@@ -21,16 +21,16 @@ Rules live in `src/lib/services/permissions.ts`.
 
 ## 2. Login and first login
 
-- Login is **Apple passkeys only** (WebAuthn, discoverable credentials, Face ID / Touch ID). No passwords, no Google sign-in for identity.
-- First admin: `/setup` with `SETUP_CODE`, only while no active admin exists.
-- Everyone else: an admin creates an invite (`/admin`) → the person opens `/invite/<code>` on their own device → creates a passkey → connects Google → picks calendars.
+- Login is **Google only** ("Zaloguj przez Google"): one OAuth sign-in both identifies the person (verified email from the ID token) and grants the `calendar` + `drive.file` scopes with offline access. No passwords, no passkeys.
+- A Google account signs in as the family member whose `googleLinks.googleEmail` matches it (case-insensitive). Unknown accounts are refused — the family is invite-only. Rules: `src/lib/auth/googleLogin.ts`.
+- First admin: `/setup` with `SETUP_CODE` and a name, then Google sign-in; only while no active admin exists.
+- Everyone else: an admin creates an invite (`/admin`) → the person opens `/invite/<code>` → signs in with Google, which binds that Google account to them and activates them → picks calendars.
   1. Invite link (one-time, 72 h; only its SHA-256 is stored).
-  2. Passkey registration.
-  3. "Połącz konto Google": OAuth with `calendar` and `drive.file` scopes, offline access.
-  4. The app creates the person's "Family Scheduler – <name>" spreadsheet in their Drive.
-  5. The person picks which existing calendars are shown, and one calendar new events are written to.
-- Sessions: encrypted cookie, 30 days. No session table.
-- Kids should register on their own devices / Apple accounts (a passkey made on a parent's iPad lands in the parent's iCloud Keychain).
+  2. Google sign-in; the app stores the encrypted refresh token and creates the person's "Family Scheduler – <name>" spreadsheet in their Drive.
+  3. The person picks which existing calendars are shown, and one calendar new events are written to.
+- A signed-in person cannot connect a Google account that already belongs to another member.
+- Sessions: encrypted cookie, 30 days. No session table. Logout clears it.
+- Local development (`DATA_BACKEND=local`): no Google; `/login` offers a "sign in as" picker, and invite links sign in directly.
 
 ## 3. Data
 
@@ -55,7 +55,7 @@ Tabs are neutral (`t1`…`t7`); every row is ONE encrypted cell.
 | --- | --- |
 | users | id, name, role, status (invited/active), color |
 | invites | codeHash, userId, expiresAt, usedAt |
-| passkeys | credentialId, userId, publicKey, counter, transports |
+| passkeys | unused since login moved to Google (old rows kept) |
 | googleLinks | googleEmail, refreshToken, readCalendarIds, writeCalendarId, taskSheetId |
 | points | append-only, hash-chained ledger: delta, reason, itemRef, by, at, prev, hash |
 | approvals | todo suggestions and ticks made outside the app, waiting for an admin |
@@ -73,7 +73,7 @@ Tabs are neutral (`t1`…`t7`); every row is ONE encrypted cell.
 - Cell = `base64(version | iv | tag | ciphertext)`; the logical tab name is GCM associated data.
 - Rotation: old keys in `APP_ENCRYPTION_OLD_KEYS`, then `npm run system:rotate-key`.
 - Invite codes and the MCP token are stored as SHA-256 hashes inside encrypted records.
-- Losing the key loses only system data: calendars and task sheets survive; people re-register passkeys and reconnect Google.
+- Losing the key loses only system data: calendars and task sheets survive; people get new invite links and sign in with Google again.
 
 ## 4. Points
 - Running balance across weeks, online only — **never printed**.
@@ -109,7 +109,7 @@ Tools: `list_people`, `get_week`, `add_item`, `add_recurring_duty`, `set_timetab
 - Environments: `production` → `https://family.larkin.link` (also `family-scheduler.amplify.app`); `preview` → `https://preview-iak7--family-scheduler.amplify.app`. The custom domain's DNS records are at Cloudflare, **DNS only** (no proxy); Amplify issues and renews the certificate.
 - Deploys: GitHub `dml/family-scheduler` is connected — a push to `master` deploys production, any other branch or pull request deploys preview. `aws amplifygen3 deploy [-e production]` uploads the working tree by hand.
 - Variables are set per environment with `aws amplifygen3 var set NAME value -e <env>` (secrets: `printf %s "$V" | aws amplifygen3 var set NAME --secret -e <env>`); the server reads them at runtime and they apply from the next deploy. Nothing goes into `amplify.jsonc` or `.env.production`.
-- `APP_URL`/`RP_ID` differ per environment, and passkeys work only on their `RP_ID` domain. Amplify's filesystem is read-only, so deployed environments need `DATA_BACKEND=google` with the four Google values.
+- `APP_URL` differs per environment, and each environment's `<APP_URL>/api/google/callback` must be an authorized redirect URI of the OAuth client. Amplify's filesystem is read-only, so deployed environments need `DATA_BACKEND=google` with the four Google values.
 - Runtime and build logs: `aws amplifygen3 logs get -e <env>` (`--log-type build -d <deploymentId>` for a build).
 - Google Cloud: OAuth client (Web), consent screen **In production** (unverified is fine; Testing mode expires refresh tokens after 7 days), service account for the system sheet.
 - Local development: `DATA_BACKEND=local` keeps the same encrypted cells in `.data/system.json` and personal data in `.data/people/*.json`.

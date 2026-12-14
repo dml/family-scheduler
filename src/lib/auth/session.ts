@@ -8,16 +8,14 @@ import type { User } from '../system/repo';
 
 /**
  * Sessions live in a signed, encrypted cookie (no session table in the system sheet).
- * Short-lived WebAuthn challenges and the OAuth state ride in the same cookie.
+ * The Google OAuth state, and the invite or setup a sign-in is for, ride in the same cookie.
  */
 export interface SessionData {
   userId?: string;
-  /** Pending WebAuthn challenge and what it is for. */
-  challenge?: string;
-  /** Who is registering a passkey right now (invite or first-admin setup). */
-  pendingUserId?: string;
-  pendingInviteId?: string;
   oauthState?: string;
+  /** Set by /invite/<code> or /setup before going to Google; used once by the callback. */
+  inviteCode?: string;
+  setupName?: string;
 }
 
 function sessionOptions(): SessionOptions {
