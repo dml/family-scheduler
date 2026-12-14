@@ -170,7 +170,7 @@ export class LocalPersonalData implements PersonalDataSource {
     const events = await this.loadCal(userId, calendarId);
     const id = eventId ?? randomUUID();
     if (e.repeat && eventId) throw new Error('Updating a repeating event is not supported locally'); // shortcut: dev store only; Google handles it
-    const out: CalEvent = { ...e, id, uid: id, calendarId, attendeeEmails };
+    const out: CalEvent = { ...e, id, uid: id, calendarId, attendeeEmails, managed: true };
     const i = events.findIndex((x) => x.id === id);
     if (eventId && i < 0) throw new Error(`Event ${eventId} not found`);
     if (i >= 0) events[i] = out;
@@ -185,6 +185,6 @@ export class LocalPersonalData implements PersonalDataSource {
 
 /** Stores a series like Google's expanded instances: one event per occurrence, ids `<id>_<date>`, shared uid. */
 function series(e: EventInput, id: string, calendarId: string): CalEvent[] {
-  if (!e.repeat) return [{ ...e, id, uid: id, calendarId }];
-  return occurrences(e).map((o) => ({ ...o, repeat: undefined, id: `${id}_${o.date}`, uid: id, calendarId }));
+  if (!e.repeat) return [{ ...e, id, uid: id, calendarId, managed: true }];
+  return occurrences(e).map((o) => ({ ...o, repeat: undefined, id: `${id}_${o.date}`, uid: id, calendarId, managed: true }));
 }

@@ -102,7 +102,7 @@ export function createMcpServer(actor: User, { repo, weeks }: Pick<Services, 're
   server.registerTool(
     'list_events',
     {
-      description: "List events on a person's own shown calendars between two dates (inclusive), with id and calendarId. Repeating events come back as separate occurrences. Family events: list_family_events.",
+      description: "List events on a person's own shown calendars between two dates (inclusive), with id and calendarId. Repeating events come back as separate occurrences. managed: true = created by this app; the others were added by hand in Google Calendar. Family events: list_family_events.",
       inputSchema: { personId: z.string(), from: date, to: date },
     },
     async ({ personId, from, to }) => json(await weeks.listEvents(actor, personId, from, to)),

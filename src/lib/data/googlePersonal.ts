@@ -3,7 +3,7 @@ import { calendar, type calendar_v3 } from '@googleapis/calendar';
 import { sheets, type sheets_v4 } from '@googleapis/sheets';
 import type { OAuth2Client } from 'google-auth-library';
 import type { CalEvent, EventInput, ISODate, Item, Lesson, LongTask, Question, Template } from '../domain/types';
-import { occurrences } from '../domain/events';
+import { occurrences, SIGNATURE } from '../domain/events';
 import { addDays, localDateTime } from '../domain/week';
 import { userClient } from '../google/oauth';
 import type { Repo } from '../system/repo';
@@ -202,7 +202,7 @@ export class GooglePersonalData implements PersonalDataSource {
     const res = eventId
       ? await c.calApi.events.update({ calendarId, eventId, sendUpdates: 'all', requestBody })
       : await c.calApi.events.insert({ calendarId, sendUpdates: 'all', requestBody });
-    return { ...e, id: res.data.id!, calendarId, uid: res.data.iCalUID ?? undefined, attendeeEmails };
+    return { ...e, id: res.data.id!, calendarId, uid: res.data.iCalUID ?? undefined, attendeeEmails, managed: true };
   }
 
   async deleteEvent(userId: string, calendarId: string, eventId: string): Promise<void> {
@@ -214,7 +214,8 @@ export class GooglePersonalData implements PersonalDataSource {
     if (ev.status === 'cancelled' || !ev.start) return undefined;
     if (ev.attendees?.some((a) => a.self && a.responseStatus === 'declined')) return undefined;
     const title = ev.summary ?? '(bez tytułu)';
-    const common = { id: ev.id!, title, calendarId, uid: ev.iCalUID ?? undefined, attendeeEmails: ev.attendees?.map((a) => a.email!).filter(Boolean) };
+    const managed = ev.extendedProperties?.shared?.src === SIGNATURE.slice(1) || undefined;
+    const common = { id: ev.id!, managed, title, calendarId, uid: ev.iCalUID ?? undefined, attendeeEmails: ev.attendees?.map((a) => a.email!).filter(Boolean) };
     if (ev.start.date) {
       const endExclusive = ev.end?.date ?? addDays(ev.start.date, 1);
       return { ...common, date: ev.start.date, endDate: addDays(endExclusive, -1), allDay: true };
@@ -234,10 +235,12 @@ export class GooglePersonalData implements PersonalDataSource {
       return { ...this.eventBody(e), recurrence: [`RRULE:FREQ=WEEKLY;BYDAY=${byDay};UNTIL=${input.repeat.until.replaceAll('-', '')}T235959Z`] };
     }
     const e = input;
+    // `shared` so guests' copies of family events carry the marker too.
+    const signed = { summary: e.title, description: SIGNATURE, extendedProperties: { shared: { src: SIGNATURE.slice(1) } } };
     return e.allDay
-      ? { summary: e.title, start: { date: e.date }, end: { date: addDays(e.endDate ?? e.date, 1) } }
+      ? { ...signed, start: { date: e.date }, end: { date: addDays(e.endDate ?? e.date, 1) } }
       : {
-          summary: e.title,
+          ...signed,
           start: { dateTime: `${e.date}T${e.start}:00`, timeZone: this.timeZone },
           end: { dateTime: `${e.date}T${e.end ?? e.start}:00`, timeZone: this.timeZone },
         };
@@ -291,7 +294,7 @@ export class GooglePersonalData implements PersonalDataSource {
     const c = await this.clients(userId);
     const calendarId = c.link.writeCalendarId ?? 'primary';
     const res = await c.calApi.events.insert({ calendarId, requestBody: this.eventBody(e) });
-    return { ...e, id: res.data.id!, calendarId, uid: res.data.iCalUID ?? undefined };
+    return { ...e, id: res.data.id!, calendarId, uid: res.data.iCalUID ?? undefined, managed: true };
   }
   async listCalendars(userId: string) {
     const c = await this.clients(userId);

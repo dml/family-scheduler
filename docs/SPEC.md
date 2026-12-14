@@ -105,6 +105,7 @@ Implementation: `buildSheetModel()` (unit-free fractions) → `WeeklySheet.tsx` 
 `POST /api/mcp`, stateless Streamable HTTP, `Authorization: Bearer <token>`, created on `/admin` ("Nowy token MCP", shown once for 5 minutes together with ready `mcpServers` JSON for HTTP clients and for stdio-only clients via `mcp-remote`) or with `npm run mcp:token`. One token at a time; a new one replaces the old.
 Tools: `list_people`, `get_week`, `add_item`, `add_recurring_duty`, `set_timetable`, `add_question`, `add_long_task`, `add_event`, `list_events`, `delete_event`, `complete_item`, `undo_tick`, `list_suggestions`, `approve_suggestion`, `adjust_points`, `get_pdf_link` (24 h signed link), `list_family_events`, `check_conflicts`, `add_family_event`, `update_family_event`, `delete_family_event`. `add_event` and the family tools return conflicts instead of writing unless `force: true`.
 - Events take an optional `repeat: { weekdays, until }` (weekly, at most a year): Google stores an RRULE series and the app reads it back as occurrences; the conflict check covers every occurrence. Deleting an occurrence (`delete_event` with its id) cancels only that one.
+- Every event the app writes is signed: description `#raccoons` (search Google Calendar for it) and the shared extended property `src=raccoons`; reads return it as `managed: true`.
 - Travel time is part of the event: it starts earlier by the travel time and the title says so (e.g. "Skatepark (w tym 30 min dojazdu)").
 - Tests: `tests/mcp.test.ts` runs the tools over an in-memory MCP connection.
 

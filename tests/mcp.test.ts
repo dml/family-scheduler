@@ -71,6 +71,7 @@ describe('MCP tools', () => {
     const holidays = (await call('list_events', { personId: jegor.id, from: '2026-12-28', to: '2027-01-03' })) as CalEvent[];
     const trainings = holidays.filter((e) => e.title.startsWith('Skatepark'));
     expect(trainings.map((e) => e.date)).toEqual(['2026-12-28', '2026-12-30']);
+    expect(trainings.every((e) => e.managed)).toBe(true);
     for (const e of trainings) await call('delete_event', { personId: jegor.id, calendarId: e.calendarId, eventId: e.id });
 
     const left = (await call('list_events', { personId: jegor.id, from: '2026-12-21', to: '2027-01-06' })) as CalEvent[];

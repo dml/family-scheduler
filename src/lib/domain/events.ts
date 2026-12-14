@@ -1,6 +1,9 @@
 import type { CalEvent, EventInput } from './types';
 import { addDays, weekdayIndex } from './week';
 
+/** Signs every event the app writes, so it can be told apart from hand-made ones (also searchable in Google Calendar). */
+export const SIGNATURE = '#raccoons';
+
 const pad = (t: string) => t.padStart(5, '0'); // '7:00' → '07:00', so keys compare as strings
 
 /** [start, end) as sortable 'YYYY-MM-DDTHH:MM' keys; all-day events cover whole days (endDate inclusive). */

@@ -31,6 +31,8 @@ export interface CalEvent {
   family?: boolean;
   /** Weekly series when writing (weekdays 1 = Mon … 7 = Sun, until inclusive); read back as separate occurrences. */
   repeat?: { weekdays: number[]; until: ISODate };
+  /** True when this app wrote the event (signed with SIGNATURE); hand-made events have none. */
+  managed?: boolean;
 }
 
 /** What the app writes to a calendar: an event without the ids the calendar assigns. */
