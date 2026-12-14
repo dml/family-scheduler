@@ -39,6 +39,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
         <div className="row">
           {balance !== undefined ? <strong>{balance} pts</strong> : null}
           <a className="button" href={q({ week: shiftWeek(weekId, -1) })}>← Previous</a>
+          <a className="button" href={q({ week: weekIdOf(todayIn(env().APP_TIMEZONE)) })}>Today</a>
           <a className="button" href={q({ week: shiftWeek(weekId, 1) })}>Next →</a>
           <a className="button primary" href={`/api/pdf?people=${personId}&week=${weekId}`} target="_blank">Print PDF</a>
           {actor.role === 'admin' ? <a className="button" href="/family">Family</a> : null}
