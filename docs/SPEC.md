@@ -21,7 +21,7 @@ Rules live in `src/lib/services/permissions.ts`.
 
 ## 2. Login and first login
 
-- Login is **Google only** ("Zaloguj przez Google"): one OAuth sign-in both identifies the person (verified email from the ID token) and grants `calendar.calendarlist.readonly` (pick calendars), `calendar.events` (read/write events) and `drive.file` (the task sheet) with offline access — the narrowest set the features need. No passwords, no passkeys.
+- Login is **Google only** ("Sign in with Google"): one OAuth sign-in both identifies the person (verified email from the ID token) and grants `calendar.calendarlist.readonly` (pick calendars), `calendar.events` (read/write events) and `drive.file` (the task sheet) with offline access — the narrowest set the features need. No passwords, no passkeys.
 - Public pages (no login): `/` describes the app (signed-in people go to `/week`) and `/privacy` is the privacy policy; both are required for Google's OAuth verification, which removes the "unverified app" screen.
 - A Google account signs in as the family member whose `googleLinks.googleEmail` matches it (case-insensitive). Unknown accounts are refused — the family is invite-only. Rules: `src/lib/auth/googleLogin.ts`.
 - First admin: `/setup` with `SETUP_CODE` and a name, then Google sign-in; only while no active admin exists.
@@ -68,7 +68,7 @@ Tabs are neutral (`t1`…`t7`); every row is ONE encrypted cell.
 - A person's week shows the family events they are a guest of, in a neutral colour (web and PDF); their own guest copy (same iCalUID) is dropped so nothing shows twice. Declined invitations are left out.
 - Only admins add, change and delete family events (`/family`, MCP).
 - Family members without a Google account yet are left out of the guests and reported as `skipped`; the event is written for the rest.
-- **Collision check (warn, not block)**: before writing a family event or a person's own event, the app looks for overlaps in each person's shown calendars plus the family events they are a guest of. If anyone is busy, nothing is written and the conflicts come back; the admin confirms with "Dodaj mimo to" (`force`). Touching edges don't count; all-day events block whole days. Events created directly in Google Calendar are not checked when made, but count as busy afterwards.
+- **Collision check (warn, not block)**: before writing a family event or a person's own event, the app looks for overlaps in each person's shown calendars plus the family events they are a guest of. If anyone is busy, nothing is written and the conflicts come back; the admin confirms with "Add anyway" (`force`). Touching edges don't count; all-day events block whole days. Events created directly in Google Calendar are not checked when made, but count as busy afterwards.
 
 ### Encryption
 - One random 256-bit key (`APP_ENCRYPTION_KEY`, Amplify secret; a copy in a password manager). AES-256-GCM, fresh IV per write.
@@ -86,7 +86,7 @@ Tabs are neutral (`t1`…`t7`); every row is ONE encrypted cell.
 
 ## 5. Weekly sheet (print)
 
-Two-page landscape A4 PDF per kid per week, 5 mm margins, no points, Polish. Page 1:
+Two-page landscape A4 PDF per kid per week, 5 mm margins, no points, Polish (the web app is English; titles stay as typed). Page 1:
 1. **Header**: one line — name, "Tydzień 51 · 14–20 grudnia 2026".
 2. **Week calendar**: hour axis 7:00–20:30, seven day columns (weekend tinted). Every item is a block at its real time and length, so gaps show breaks.
    - Lessons: grey, subject only. Events: kid's accent color (light tint + border). To-dos: dashed outline, crossed out with a pencil.

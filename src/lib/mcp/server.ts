@@ -93,7 +93,7 @@ export function createMcpServer(actor: User, { repo, weeks }: Pick<Services, 're
     'add_event',
     {
       description:
-        "Add an event (optionally weekly repeating) to the person's chosen Google calendar. Travel time is part of the event: start earlier by the travel time and say so in the title, e.g. 'Skatepark (w tym 30 min dojazdu)'. If the person is already busy then, nothing is added and the conflicts are returned; ask the user, then call again with force: true.",
+        "Add an event (optionally weekly repeating) to the person's chosen Google calendar. Travel time is part of the event: start earlier by the travel time and say so in the title, e.g. 'Skate Park (incl. 30 min travel)' or in Polish 'Skatepark (w tym 30 min dojazdu)'. Write titles in the language the user uses. If the person is already busy then, nothing is added and the conflicts are returned; ask the user, then call again with force: true.",
       inputSchema: { personId: z.string(), ...eventShape, force: z.boolean().optional() },
     },
     async ({ personId, force, ...e }) => json(await weeks.addEvent(actor, personId, e, force)),

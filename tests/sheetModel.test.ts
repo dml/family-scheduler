@@ -7,6 +7,14 @@ describe('weekly sheet model', () => {
 
   it('titles the week', () => {
     expect(model.title).toBe('Tydzień 51 · 14–20 grudnia 2026');
+    expect(model.days[0].short).toBe('Pon');
+  });
+
+  it('labels the web view in English (the printed sheet stays Polish)', () => {
+    const en = buildSheetModel(sampleWeek(), { lang: 'en' });
+    expect(en.title).toBe('Week 51 · 14–20 December 2026');
+    expect([en.days[0].short, en.days[6].long]).toEqual(['Mon', 'Sunday']);
+    expect(en.gantt.every((g) => !g.span.startsWith('od '))).toBe(true);
   });
 
   it('places lessons, events and to-dos as time blocks with visible breaks', () => {

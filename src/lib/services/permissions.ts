@@ -20,7 +20,7 @@ export function isAdmin(actor: User): boolean {
 }
 
 export class ForbiddenError extends Error {
-  constructor(message = 'Brak uprawnień') {
+  constructor(message = 'Not allowed') {
     super(message);
     this.name = 'ForbiddenError';
   }

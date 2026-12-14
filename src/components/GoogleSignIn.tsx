@@ -3,7 +3,7 @@
  * (white background, #747775 border, the standard four-colour "G").
  * A plain link: the OAuth flow starts server-side at /api/google/connect.
  */
-export function GoogleSignIn({ href = '/api/google/connect', label = 'Zaloguj się przez Google' }: { href?: string; label?: string }) {
+export function GoogleSignIn({ href = '/api/google/connect', label = 'Sign in with Google' }: { href?: string; label?: string }) {
   return (
     <a className="gsi" href={href}>
       <GoogleG />

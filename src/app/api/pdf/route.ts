@@ -30,14 +30,14 @@ export async function GET(req: Request) {
       personIds = data.personIds;
       weekId = data.weekId;
     } catch {
-      return new Response('Link wygasł', { status: 401 });
+      return new Response('This link has expired', { status: 401 });
     }
   } else {
     actor = await currentUser();
     personIds = (url.searchParams.get('people') ?? actor?.id ?? '').split(',').filter(Boolean);
     weekId = url.searchParams.get('week') ?? weekIdOf(todayIn(env().APP_TIMEZONE));
   }
-  if (!actor || actor.status !== 'active') return new Response('Zaloguj się', { status: 401 });
+  if (!actor || actor.status !== 'active') return new Response('Please sign in', { status: 401 });
 
   try {
     const data = await Promise.all(personIds.map((id) => weeks.getWeek(actor!, id, weekId)));

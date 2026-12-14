@@ -4,6 +4,17 @@ export const DAY_SHORT = ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Nd'];
 export const DAY_LONG = ['Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota', 'Niedziela'];
 const MONTH_GENITIVE = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
 
+/** The web app is English; the printed sheet stays Polish. */
+export type Lang = 'pl' | 'en';
+export const DAYS: Record<Lang, { short: string[]; long: string[] }> = {
+  pl: { short: DAY_SHORT, long: DAY_LONG },
+  en: { short: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], long: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] },
+};
+const MONTHS: Record<Lang, string[]> = {
+  pl: MONTH_GENITIVE,
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+};
+
 function toUTC(date: ISODate): Date {
   const [y, m, d] = date.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d));
@@ -71,12 +82,12 @@ export function ddmm(date: ISODate): string {
   return `${date.slice(8, 10)}.${date.slice(5, 7)}`;
 }
 
-/** "14–20 grudnia 2026", or "28 grudnia 2026 – 3 stycznia 2027" across months and years. */
-export function weekRangeLabel(dates: ISODate[]): string {
+/** "14–20 grudnia 2026", or "28 grudnia 2026 – 3 stycznia 2027" across months and years ('en': "14–20 December 2026"). */
+export function weekRangeLabel(dates: ISODate[], lang: Lang = 'pl'): string {
   const a = toUTC(dates[0]);
   const b = toUTC(dates[dates.length - 1]);
   const day = (d: Date) => d.getUTCDate();
-  const mon = (d: Date) => MONTH_GENITIVE[d.getUTCMonth()];
+  const mon = (d: Date) => MONTHS[lang][d.getUTCMonth()];
   if (a.getUTCFullYear() !== b.getUTCFullYear()) {
     return `${day(a)} ${mon(a)} ${a.getUTCFullYear()} – ${day(b)} ${mon(b)} ${b.getUTCFullYear()}`;
   }

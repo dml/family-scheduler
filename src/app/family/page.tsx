@@ -67,7 +67,7 @@ const when = (e: Pick<CalEvent, 'date' | 'start' | 'end' | 'allDay' | 'endDate'>
   e.allDay || !e.start
     ? e.endDate && e.endDate !== e.date
       ? `${ddmm(e.date)}–${ddmm(e.endDate)}`
-      : `${ddmm(e.date)}, cały dzień`
+      : `${ddmm(e.date)}, all day`
     : `${ddmm(e.date)} ${e.start}${e.end ? `–${e.end}` : ''}`;
 
 /** Admins plan shared family events: each event is for chosen family members, who get it on their own Google calendars. */
@@ -95,31 +95,31 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
   return (
     <main className="stack">
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h1 style={{ margin: 0 }}>Wydarzenia rodzinne</h1>
-        <a className="button" href="/week">← Plan tygodnia</a>
+        <h1 style={{ margin: 0 }}>Family events</h1>
+        <a className="button" href="/week">← Week</a>
       </div>
 
       {!fam ? (
         <p className="error">
-          Najpierw wybierz kalendarz rodzinny w <a href="/admin">ustawieniach</a>.
+          First choose the family calendar in <a href="/admin">settings</a>.
         </p>
       ) : (
         <>
           <section className="card">
-            <h2 style={{ marginTop: 0 }}>Najbliższe {WEEKS_SHOWN} tygodni</h2>
-            {events.length === 0 ? <p className="muted">Brak wydarzeń.</p> : null}
+            <h2 style={{ marginTop: 0 }}>Next {WEEKS_SHOWN} weeks</h2>
+            {events.length === 0 ? <p className="muted">No events.</p> : null}
             <table>
               <tbody>
                 {events.map((e) => (
                   <tr key={e.id}>
                     <td>{when(e)}</td>
                     <td><strong>{e.title}</strong></td>
-                    <td>{(e.attendeeIds ?? []).map((id) => nameOf.get(id)).filter(Boolean).join(', ') || <span className="muted">nikt z rodziny</span>}</td>
+                    <td>{(e.attendeeIds ?? []).map((id) => nameOf.get(id)).filter(Boolean).join(', ') || <span className="muted">no family members</span>}</td>
                     <td className="row">
-                      <a className="button" href={`/family?edit=${encodeURIComponent(e.id)}`}>Zmień</a>
+                      <a className="button" href={`/family?edit=${encodeURIComponent(e.id)}`}>Edit</a>
                       <form action={remove}>
                         <input type="hidden" name="eventId" value={e.id} />
-                        <button type="submit">Usuń</button>
+                        <button type="submit">Delete</button>
                       </form>
                     </td>
                   </tr>
@@ -129,10 +129,10 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
           </section>
 
           <section className="card">
-            <h2 style={{ marginTop: 0 }}>{form.eventId ? 'Zmień wydarzenie' : 'Nowe wydarzenie'}</h2>
+            <h2 style={{ marginTop: 0 }}>{form.eventId ? 'Edit event' : 'New event'}</h2>
             {pending ? (
               <div className="stack" role="alert">
-                {pending.conflicts.length ? <p className="error">W tym czasie zajęci:</p> : null}
+                {pending.conflicts.length ? <p className="error">Busy at that time:</p> : null}
                 <ul>
                   {pending.conflicts.map((c, i) => (
                     <li key={i}>
@@ -140,25 +140,25 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
                     </li>
                   ))}
                 </ul>
-                {pending.unchecked.length ? <p className="muted">Nie udało się sprawdzić kalendarza: {pending.unchecked.join(', ')}.</p> : null}
+                {pending.unchecked.length ? <p className="muted">Could not check the calendar of: {pending.unchecked.join(', ')}.</p> : null}
               </div>
             ) : null}
             <form action={save} className="stack">
               {form.eventId ? <input type="hidden" name="eventId" value={form.eventId} /> : null}
-              <label>Tytuł<input name="title" required defaultValue={form.title} /></label>
+              <label>Title<input name="title" required defaultValue={form.title} /></label>
               <div className="row">
-                <label>Dzień<input type="date" name="date" required defaultValue={form.date} /></label>
-                <label>Od<input type="time" name="start" defaultValue={form.start} /></label>
-                <label>Do<input type="time" name="end" defaultValue={form.end} /></label>
+                <label>Day<input type="date" name="date" required defaultValue={form.date} /></label>
+                <label>From<input type="time" name="start" defaultValue={form.start} /></label>
+                <label>To<input type="time" name="end" defaultValue={form.end} /></label>
               </div>
               <div className="row">
                 <label style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <input type="checkbox" name="allDay" defaultChecked={form.allDay} /> Cały dzień / kilka dni
+                  <input type="checkbox" name="allDay" defaultChecked={form.allDay} /> All day / several days
                 </label>
-                <label>Ostatni dzień<input type="date" name="endDate" defaultValue={form.endDate} /></label>
+                <label>Last day<input type="date" name="endDate" defaultValue={form.endDate} /></label>
               </div>
               <fieldset className="row">
-                <legend>Dla kogo</legend>
+                <legend>For whom</legend>
                 {users.map((u) => (
                   <label key={u.id} style={{ flexDirection: 'row', alignItems: 'center' }}>
                     <input type="checkbox" name="personIds" value={u.id} defaultChecked={form.personIds?.includes(u.id)} /> {u.name}
@@ -166,11 +166,11 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
                 ))}
               </fieldset>
               <div className="row">
-                <button className="primary" type="submit">{form.eventId ? 'Zapisz' : 'Dodaj'}</button>
+                <button className="primary" type="submit">{form.eventId ? 'Save' : 'Add'}</button>
                 {pending ? (
-                  <button type="submit" name="force" value="1">Dodaj mimo to</button>
+                  <button type="submit" name="force" value="1">Add anyway</button>
                 ) : null}
-                {form.eventId ? <a className="button" href="/family">Anuluj</a> : null}
+                {form.eventId ? <a className="button" href="/family">Cancel</a> : null}
               </div>
             </form>
           </section>

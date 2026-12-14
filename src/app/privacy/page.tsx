@@ -5,23 +5,12 @@ export const metadata: Metadata = { title: 'Privacy Policy – Family Scheduler'
 const CONTACT = 'dmitry.larkin@gmail.com';
 const UPDATED = '14 December 2026';
 
-/** Public privacy policy (linked from the homepage and Google's consent screen). English for Google's review, Polish summary first. */
+/** Public privacy policy (linked from the homepage and Google's consent screen). English (also for Google's review). */
 export default function PrivacyPage() {
   return (
     <main className="narrow stack" style={{ maxWidth: 720 }}>
-      <h1>Polityka prywatności / Privacy Policy</h1>
+      <h1>Privacy Policy</h1>
       <p className="muted">Family Scheduler · family.larkin.link · {UPDATED}</p>
-
-      <section className="card">
-        <h2 style={{ marginTop: 0 }}>W skrócie (PL)</h2>
-        <p>
-          Family Scheduler to prywatna aplikacja jednej rodziny, dostępna tylko na zaproszenie. Korzysta z Twojego konta Google, aby Cię zalogować, pokazać wydarzenia
-          z wybranych kalendarzy, dodawać wydarzenia (także wspólne wydarzenia rodzinne) i prowadzić arkusz z zadaniami, który sama tworzy na Twoim Dysku. Dane
-          Google służą wyłącznie do tych funkcji: nie sprzedajemy ich, nie używamy do reklam ani do trenowania AI. Rodzic może opcjonalnie podłączyć asystenta AI
-          Claude Code (Anthropic), który na jego prośbę czyta i zmienia plany rodziny. Dostęp możesz
-          w każdej chwili cofnąć na myaccount.google.com/permissions. Kontakt: {CONTACT}.
-        </p>
-      </section>
 
       <h2>1. Who we are</h2>
       <p>

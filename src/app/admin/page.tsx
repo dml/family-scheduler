@@ -89,53 +89,53 @@ export default async function AdminPage() {
   return (
     <main className="stack">
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h1 style={{ margin: 0 }}>Ustawienia rodziny</h1>
-        <a className="button" href="/week">← Plan tygodnia</a>
+        <h1 style={{ margin: 0 }}>Family settings</h1>
+        <a className="button" href="/week">← Week</a>
       </div>
 
       <section className="card">
-        <h2 style={{ marginTop: 0 }}>Kalendarz rodzinny</h2>
+        <h2 style={{ marginTop: 0 }}>Family calendar</h2>
         <p className="muted">
-          Wspólne wydarzenia (urlopy, ferie, zajęcia) trafiają do tego kalendarza, a wybrane osoby dostają je jako zaproszenia w swoich kalendarzach Google.{' '}
-          {fam ? <a href="/family">Wydarzenia rodzinne →</a> : null}
+          Shared events (vacations, school holidays, activities) go into this calendar, and the chosen people get them as invitations in their own Google calendars.{' '}
+          {fam ? <a href="/family">Family events →</a> : null}
         </p>
-        {fam && fam.ownerId !== actor.id ? <p className="muted">Kalendarz należy do: {(await repo.getUser(fam.ownerId))?.name}.</p> : null}
+        {fam && fam.ownerId !== actor.id ? <p className="muted">The calendar belongs to: {(await repo.getUser(fam.ownerId))?.name}.</p> : null}
         {calendars.length === 0 ? (
-          <p className="muted">Połącz najpierw swoje konto Google (<a href="/connect">połącz</a>), a potem utwórz w Google Calendar kalendarz np. „Rodzina”.</p>
+          <p className="muted">First connect your Google account (<a href="/connect">connect</a>), then create a calendar in Google Calendar, e.g. “Family”.</p>
         ) : (
           <form action={chooseFamilyCalendar} className="row">
-            <label>Kalendarz
+            <label>Calendar
               <select name="calendarId" defaultValue={fam?.ownerId === actor.id ? fam.calendarId : ''}>
-                <option value="" disabled>— wybierz —</option>
+                <option value="" disabled>— choose —</option>
                 {calendars.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
             </label>
-            <button className="primary" type="submit">Zapisz</button>
+            <button className="primary" type="submit">Save</button>
           </form>
         )}
       </section>
 
       <section className="card">
-        <h2 style={{ marginTop: 0 }}>Członkowie rodziny</h2>
+        <h2 style={{ marginTop: 0 }}>Family members</h2>
         <table>
           <thead>
-            <tr><th>Imię</th><th>Rola</th><th>Status</th><th>Zaproszenie</th></tr>
+            <tr><th>Name</th><th>Role</th><th>Status</th><th>Invitation</th></tr>
           </thead>
           <tbody>
             {users.map((u) => (
               <tr key={u.id}>
                 <td>{u.name}</td>
-                <td>{u.role === 'admin' ? 'Rodzic' : 'Dziecko'}</td>
-                <td>{u.status === 'active' ? 'Aktywny' : 'Zaproszony'}</td>
+                <td>{u.role === 'admin' ? 'Parent' : 'Child'}</td>
+                <td>{u.status === 'active' ? 'Active' : 'Invited'}</td>
                 <td>
                   {u.status === 'invited' ? (
                     <div className="stack">
                       {fresh?.userId === u.id ? <code style={{ wordBreak: 'break-all' }}>{fresh.link}</code> : null}
                       <form action={reinvite}>
                         <input type="hidden" name="userId" value={u.id} />
-                        <button type="submit">Nowy link</button>
+                        <button type="submit">New link</button>
                       </form>
                     </div>
                   ) : null}
@@ -145,56 +145,56 @@ export default async function AdminPage() {
           </tbody>
         </table>
         <form action={invite} className="row" style={{ marginTop: 12 }}>
-          <label>Imię<input name="name" required /></label>
-          <label>Rola
+          <label>Name<input name="name" required /></label>
+          <label>Role
             <select name="role" defaultValue="kid">
-              <option value="kid">Dziecko</option>
-              <option value="admin">Rodzic</option>
+              <option value="kid">Child</option>
+              <option value="admin">Parent</option>
             </select>
           </label>
-          <button className="primary" type="submit">Zaproś</button>
+          <button className="primary" type="submit">Invite</button>
         </form>
       </section>
 
       <section className="card">
-        <h2 style={{ marginTop: 0 }}>Do zatwierdzenia</h2>
-        {pending.length === 0 ? <p className="muted">Nic nie czeka.</p> : null}
+        <h2 style={{ marginTop: 0 }}>Waiting for approval</h2>
+        {pending.length === 0 ? <p className="muted">Nothing waiting.</p> : null}
         {pending.map((a) => (
           <div key={a.id} className="row">
             <span>
               {users.find((u) => u.id === a.userId)?.name}: {String(a.payload.title ?? a.kind)} {a.payload.date ? `(${String(a.payload.date)})` : ''}
             </span>
-            <form action={decide}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="approve" value="1" /><button type="submit">Zatwierdź</button></form>
-            <form action={decide}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="approve" value="0" /><button type="submit">Odrzuć</button></form>
+            <form action={decide}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="approve" value="1" /><button type="submit">Approve</button></form>
+            <form action={decide}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="approve" value="0" /><button type="submit">Reject</button></form>
           </div>
         ))}
       </section>
 
       <section className="card">
-        <h2 style={{ marginTop: 0 }}>Bezpieczeństwo</h2>
+        <h2 style={{ marginTop: 0 }}>Security</h2>
         <p className={ledgerBreak === -1 ? 'muted' : 'error'}>
-          {ledgerBreak === -1 ? 'Dziennik punktów jest spójny.' : `Dziennik punktów został zmieniony (wpis nr ${ledgerBreak + 1}).`}
+          {ledgerBreak === -1 ? 'The points ledger is intact.' : `The points ledger was changed (entry no. ${ledgerBreak + 1}).`}
         </p>
-        <h3>Token MCP (Claude)</h3>
+        <h3>MCP token (Claude)</h3>
         <p className="muted">
-          {mcpOwner ? `Aktywny token należy do: ${mcpOwner.name}. Nowy token unieważnia poprzedni.` : 'Brak tokenu.'} Adres serwera: <code>{env().APP_URL}/api/mcp</code>
+          {mcpOwner ? `The active token belongs to ${mcpOwner.name}. A new token cancels the previous one.` : 'No token yet.'} Server address: <code>{env().APP_URL}/api/mcp</code>
         </p>
         {mcpToken ? (
           <p>
-            Skopiuj teraz — pokazujemy go tylko przez 5 minut:<br />
+            Copy it now — it is shown for 5 minutes only:<br />
             <code style={{ wordBreak: 'break-all' }}>{mcpToken}</code>
           </p>
         ) : null}
         {mcpToken ? (
           <>
-            <p className="muted">Konfiguracja dla klientów MCP z HTTP (Claude Code, Cursor, VS Code i inne):</p>
+            <p className="muted">Config for MCP clients that connect over HTTP (Claude Code, Cursor, VS Code and others):</p>
             <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{mcpConfig(mcpToken, false)}</pre>
-            <p className="muted">Dla klientów uruchamiających tylko lokalne programy (Claude Desktop):</p>
+            <p className="muted">For clients that only start local programs (Claude Desktop):</p>
             <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{mcpConfig(mcpToken, true)}</pre>
           </>
         ) : null}
         <form action={newMcpToken}>
-          <button type="submit">Nowy token MCP</button>
+          <button type="submit">New MCP token</button>
         </form>
       </section>
     </main>

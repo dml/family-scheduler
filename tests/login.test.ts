@@ -32,22 +32,22 @@ describe('Google login', () => {
     const code = await repo.createInvite(ania.id);
     const user = await resolveLogin(repo, { email: 'ania@gmail.com', inviteCode: code });
     expect(user).toMatchObject({ id: ania.id, status: 'active' });
-    await expect(resolveLogin(repo, { email: 'other@gmail.com', inviteCode: code })).rejects.toThrow(/nieważne/);
+    await expect(resolveLogin(repo, { email: 'other@gmail.com', inviteCode: code })).rejects.toThrow(/not valid/);
   });
 
   it('allows first-admin setup only while no active admin exists', async () => {
-    await expect(resolveLogin(repo, { email: 'toma@gmail.com', setupName: 'Toma' })).rejects.toThrow(/już istnieje/);
+    await expect(resolveLogin(repo, { email: 'toma@gmail.com', setupName: 'Toma' })).rejects.toThrow(/already exists/);
     await repo.updateUser(dima.id, { status: 'invited' });
     expect(await resolveLogin(repo, { email: 'toma@gmail.com', setupName: 'Toma' })).toMatchObject({ name: 'Toma', role: 'admin', status: 'active' });
   });
 
   it('does not let a signed-in person take over another member’s Google account', async () => {
-    await expect(resolveLogin(repo, { email: 'dima@gmail.com', signedInUserId: ania.id })).rejects.toThrow(/inną osobą/);
+    await expect(resolveLogin(repo, { email: 'dima@gmail.com', signedInUserId: ania.id })).rejects.toThrow(/another family member/);
     expect((await resolveLogin(repo, { email: 'ania@gmail.com', signedInUserId: ania.id })).id).toBe(ania.id);
   });
 
   it('keeps a deactivated member out even with a known account', async () => {
     await repo.updateUser(dima.id, { status: 'invited' });
-    await expect(resolveLogin(repo, { email: 'dima@gmail.com' })).rejects.toThrow(/nieaktywne/);
+    await expect(resolveLogin(repo, { email: 'dima@gmail.com' })).rejects.toThrow(/not active/);
   });
 });

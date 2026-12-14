@@ -18,17 +18,17 @@ Read `docs/SPEC.md` before changing behaviour, and pick work from `docs/TASKS.md
 - `npm run gen:secrets` · `npm run mcp:token -- --admin Dima` · `npm run system:dump` · `npm run system:rotate-key`
 
 ## Layout
-- `src/lib/domain` — pure types, ISO-week helpers (Polish labels), `sheetModel.ts` (the layout model shared by PDF and web), sample data
+- `src/lib/domain` — pure types, ISO-week helpers (Polish and English labels), `sheetModel.ts` (the layout model shared by PDF and web; `lang` option), sample data
 - `src/lib/crypto/cells.ts` — AES-256-GCM cell encryption, hashing, points hash chain
 - `src/lib/system` — encrypted system sheet: `RowStore` (Google / file / memory) → `SystemStore` → `Repo`
 - `src/lib/data` — per-person data: `PersonalDataSource` with Google and local-JSON implementations
 - `src/lib/services` — `WeekService` (all business rules) and `permissions.ts`
 - `src/lib/auth` — Google sign-in rules (`googleLogin.ts`) and sessions; `src/lib/google/oauth.ts` — per-person Google OAuth
 - `src/lib/pdf/WeeklySheet.tsx` — the printed sheet; `src/lib/mcp/server.ts` — MCP tools
-- `src/app` — pages (Polish UI) and route handlers; `scripts/` — CLI tools; `tests/` — vitest
+- `src/app` — pages (English UI) and route handlers; `scripts/` — CLI tools; `tests/` — vitest
 
 ## Rules
-- UI and printed text are Polish. Weeks start on Monday. Times are 'HH:MM' in `APP_TIMEZONE` (Europe/Warsaw).
+- The web UI and app messages are English; the printed PDF is Polish (`buildSheetModel` defaults to `lang: 'pl'`, `/week` passes `'en'`). Event and to-do titles are whatever the family types (often Polish). Weeks start on Monday. Times are 'HH:MM' in `APP_TIMEZONE` (Europe/Warsaw).
 - Every permission check goes through `services/permissions.ts`; web routes and MCP tools both call `WeekService`, never the data sources directly.
 - Never print points on the PDF. Points, approvals, invites and Google tokens live only in the encrypted system sheet; point values are keyed by template or item id there, never in a kid's own sheet.
 - Every system-sheet write goes through `SystemStore` (one encrypted cell per row, tab name as GCM associated data). The points ledger is append-only and hash-chained: add correcting entries, never edit old ones.

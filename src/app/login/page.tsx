@@ -29,20 +29,20 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <h1>Family Scheduler</h1>
       {error ? <p className="error" role="alert">{error}</p> : null}
       <GoogleSignIn />
-      <p className="muted">Pierwszy raz? Otwórz link z zaproszeniem od rodzica i zaloguj się swoim kontem Google.</p>
+      <p className="muted">First time? Open the invitation link from a parent and sign in with your Google account.</p>
       {local ? (
         <form action={devLogin} className="row">
-          <label>Tryb lokalny: zaloguj jako
+          <label>Local mode: sign in as
             <select name="userId">
               {users.map((u) => (
                 <option key={u.id} value={u.id}>{u.name}</option>
               ))}
             </select>
           </label>
-          <button type="submit">Wejdź</button>
+          <button type="submit">Enter</button>
         </form>
       ) : null}
-      <p className="muted"><a href="/">O aplikacji</a> · <a href="/privacy">Polityka prywatności</a></p>
+      <p className="muted"><a href="/">About</a> · <a href="/privacy">Privacy Policy</a></p>
     </main>
   );
 }

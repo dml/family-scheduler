@@ -22,14 +22,14 @@ export default async function CalendarsPage() {
   const selected = new Set(link?.readCalendarIds ?? calendars.filter((c) => c.primary).map((c) => c.id));
   return (
     <main className="narrow stack">
-      <h1>Wybierz kalendarze</h1>
+      <h1>Choose calendars</h1>
       <form action={saveCalendars} className="stack">
         <table>
           <thead>
             <tr>
-              <th>Kalendarz</th>
-              <th>Pokazuj</th>
-              <th>Nowe wydarzenia</th>
+              <th>Calendar</th>
+              <th>Show</th>
+              <th>New events</th>
             </tr>
           </thead>
           <tbody>
@@ -37,17 +37,17 @@ export default async function CalendarsPage() {
               <tr key={c.id}>
                 <td>{c.name}</td>
                 <td>
-                  <input type="checkbox" name="read" value={c.id} defaultChecked={selected.has(c.id)} aria-label={`Pokazuj ${c.name}`} />
+                  <input type="checkbox" name="read" value={c.id} defaultChecked={selected.has(c.id)} aria-label={`Show ${c.name}`} />
                 </td>
                 <td>
-                  <input type="radio" name="write" value={c.id} defaultChecked={(link?.writeCalendarId ?? calendars.find((x) => x.primary)?.id) === c.id} aria-label={`Zapisuj w ${c.name}`} />
+                  <input type="radio" name="write" value={c.id} defaultChecked={(link?.writeCalendarId ?? calendars.find((x) => x.primary)?.id) === c.id} aria-label={`Save new events in ${c.name}`} />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
         <button className="primary" type="submit">
-          Zapisz
+          Save
         </button>
       </form>
     </main>

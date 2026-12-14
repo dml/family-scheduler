@@ -4,8 +4,8 @@ import type { MetadataRoute } from 'next';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Family Scheduler',
-    short_name: 'Rodzina',
-    description: 'Plan tygodnia dla całej rodziny',
+    short_name: 'Family',
+    description: 'Weekly plan for the whole family',
     start_url: '/week',
     display: 'standalone',
     background_color: '#ffffff',

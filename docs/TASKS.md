@@ -10,7 +10,7 @@ Status at hand-over: everything marked ✅ exists and was smoke-tested locally (
 - `WeekService` with permissions, ticks + points, undo, suggestions, recurring duties, timetable, questions, long tasks, events.
 - Weekly sheet PDF matching the mockup; `/api/pdf` (session or signed link).
 - MCP endpoint with 14 tools; `npm run mcp:token`.
-- Minimal Polish UI: `/week` (hour grid, tick to-dos), `/admin`, `/connect`, `/connect/calendars`.
+- Minimal UI (English since Dec 2026; the PDF stays Polish): `/week` (hour grid, tick to-dos), `/admin`, `/connect`, `/connect/calendars`.
 - Tests: crypto, ISO weeks, sheet model, services/permissions/ledger/invites (25 passing).
 
 ## Phase 1 — real Google, end to end
@@ -44,6 +44,6 @@ Status at hand-over: everything marked ✅ exists and was smoke-tested locally (
 3. Short one-line blocks in the PDF sit slightly low; tune vertical centering. Decide the out-of-range and long-task overflow rules (SPEC § 8).
 4. Web `/week`: phone layout (day-by-day view), print button per kid, today highlight.
 5. ✅ Admin page: rotate MCP token from the UI. Still to do: show which Google account each person connected.
-6. Accessibility pass (labels, focus, contrast) and Polish copy review.
+6. Accessibility pass (labels, focus, contrast) and English copy review.
 7. Google OAuth verification submitted / approved (public `/` and `/privacy` pages and narrow scopes are in place; see SETUP).
 8. Optional: self-hosting on the mini PC (Docker Compose, `next start`, Caddy) — the code is already portable.

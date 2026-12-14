@@ -7,7 +7,7 @@ import type { Repo, User } from '../system/repo';
 import { assert, canEdit, canView, isAdmin } from './permissions';
 
 const FAMILY_KEY = 'family:calendar';
-const FAMILY_ADMIN_ONLY = 'Tylko rodzic może planować wydarzenia rodzinne';
+const FAMILY_ADMIN_ONLY = 'Only a parent can plan family events';
 
 export interface FamilyCalendar {
   ownerId: string;
@@ -73,21 +73,21 @@ export class WeekService {
     const saved = await this.personal.saveItem(target.id, { ...item, done: true, doneBy: actor.id, doneAt: new Date().toISOString() });
     const points = await this.repo.pointValue(item.templateId ?? item.id);
     if (points && target.role === 'kid') {
-      await this.repo.addPoints({ userId: target.id, delta: points, reason: `Zrobione: ${item.title}`, by: actor.id, itemRef: item.id });
+      await this.repo.addPoints({ userId: target.id, delta: points, reason: `Done: ${item.title}`, by: actor.id, itemRef: item.id });
     }
     return { item: saved, points };
   }
 
   /** Admin only: reverses a tick and its points with a negative ledger entry. */
   async undoTick(actor: User, targetId: string, weekId: string, itemId: string): Promise<Item> {
-    assert(isAdmin(actor), 'Tylko rodzic może cofnąć odhaczenie');
+    assert(isAdmin(actor), 'Only a parent can undo a tick');
     const target = await this.target(actor, targetId, 'edit');
     const week = await this.getWeek(actor, targetId, weekId);
     const item = week.items.find((i) => i.id === itemId);
     if (!item?.done) throw new Error('Item is not done');
     const saved = await this.personal.saveItem(target.id, { ...item, done: false, doneBy: undefined, doneAt: undefined });
     const earned = (await this.repo.listPoints(target.id)).filter((p) => p.itemRef === itemId).reduce((s, p) => s + p.delta, 0);
-    if (earned > 0) await this.repo.addPoints({ userId: target.id, delta: -earned, reason: `Cofnięto: ${item.title}`, by: actor.id, itemRef: itemId });
+    if (earned > 0) await this.repo.addPoints({ userId: target.id, delta: -earned, reason: `Undone: ${item.title}`, by: actor.id, itemRef: itemId });
     return saved;
   }
 
@@ -171,7 +171,7 @@ export class WeekService {
   /** Deletes one event (or one occurrence of a series) from the person's own calendar. Family events: deleteFamilyEvent. */
   async deleteEvent(actor: User, targetId: string, calendarId: string, eventId: string): Promise<void> {
     const target = await this.target(actor, targetId, 'edit');
-    if (calendarId === (await this.familyCalendar())?.calendarId) throw new Error('To wydarzenie rodzinne — użyj delete_family_event');
+    if (calendarId === (await this.familyCalendar())?.calendarId) throw new Error('This is a family event — use delete_family_event');
     await this.personal.deleteEvent(target.id, calendarId, eventId);
   }
 
@@ -256,14 +256,14 @@ export class WeekService {
 
   private async requireFamilyCalendar(): Promise<FamilyCalendar> {
     const fam = await this.familyCalendar();
-    if (!fam) throw new Error('Najpierw wybierz kalendarz rodzinny w panelu rodzica (/admin)');
+    if (!fam) throw new Error('First choose the family calendar in the parent settings (/admin)');
     return fam;
   }
 
   private async writeFamilyEvent(actor: User, { personIds, ...e }: FamilyEventInput, force: boolean, eventId?: string): Promise<WriteResult> {
     assert(isAdmin(actor), FAMILY_ADMIN_ONLY);
     const fam = await this.requireFamilyCalendar();
-    if (!personIds.length) throw new Error('Wybierz co najmniej jedną osobę');
+    if (!personIds.length) throw new Error('Choose at least one person');
     const guests: { id: string; email: string }[] = [];
     const skipped: string[] = [];
     for (const id of personIds) {
@@ -272,12 +272,12 @@ export class WeekService {
       if (email) guests.push({ id, email });
       else skipped.push(person.name);
     }
-    if (!guests.length) throw new Error(`${skipped.join(', ')}: brak połączonego konta Google`);
+    if (!guests.length) throw new Error(`${skipped.join(', ')}: no Google account connected`);
     const extra = skipped.length ? { skipped } : {};
     let ignoreUid: string | undefined;
     if (eventId) {
       const existing = await this.personal.getEvent(fam.ownerId, fam.calendarId, eventId);
-      if (!existing) throw new Error('Nie ma takiego wydarzenia rodzinnego');
+      if (!existing) throw new Error('No such family event');
       ignoreUid = existing.uid;
     }
     if (!force) {

@@ -25,7 +25,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
   const personId = params.person ?? (actor.role === 'kid' ? actor.id : (people.find((p) => p.role === 'kid') ?? actor).id);
   const weekId = params.week ?? weekIdOf(todayIn(env().APP_TIMEZONE));
   const week = await weeks.getWeek(actor, personId, weekId);
-  const model = buildSheetModel(week);
+  const model = buildSheetModel(week, { lang: 'en' });
   const balance = (await repo.listUsers()).find((u) => u.id === personId)?.role === 'kid' ? await repo.balance(personId) : undefined;
   const q = (p: Record<string, string>) => `/week?${new URLSearchParams({ person: personId, week: weekId, ...p })}`;
   const doneIds = new Set(week.items.filter((i) => i.done).map((i) => i.id));
@@ -37,18 +37,18 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
           {model.person.name} <span className="muted" style={{ fontSize: 16, fontWeight: 500 }}>{model.title}</span>
         </h1>
         <div className="row">
-          {balance !== undefined ? <strong>{balance} pkt</strong> : null}
-          <a className="button" href={q({ week: shiftWeek(weekId, -1) })}>← Poprzedni</a>
-          <a className="button" href={q({ week: shiftWeek(weekId, 1) })}>Następny →</a>
-          <a className="button primary" href={`/api/pdf?people=${personId}&week=${weekId}`} target="_blank">Drukuj PDF</a>
-          {actor.role === 'admin' ? <a className="button" href="/family">Rodzina</a> : null}
-          {actor.role === 'admin' ? <a className="button" href="/admin">Ustawienia</a> : null}
+          {balance !== undefined ? <strong>{balance} pts</strong> : null}
+          <a className="button" href={q({ week: shiftWeek(weekId, -1) })}>← Previous</a>
+          <a className="button" href={q({ week: shiftWeek(weekId, 1) })}>Next →</a>
+          <a className="button primary" href={`/api/pdf?people=${personId}&week=${weekId}`} target="_blank">Print PDF</a>
+          {actor.role === 'admin' ? <a className="button" href="/family">Family</a> : null}
+          {actor.role === 'admin' ? <a className="button" href="/admin">Settings</a> : null}
           <form action="/api/auth/logout" method="post">
-            <button type="submit">Wyloguj</button>
+            <button type="submit">Sign out</button>
           </form>
         </div>
       </div>
-      <nav className="row" aria-label="Osoby">
+      <nav className="row" aria-label="People">
         {people.map((p) => (
           <a key={p.id} className={`button${p.id === personId ? ' primary' : ''}`} href={`/week?${new URLSearchParams({ person: p.id, week: weekId })}`}>
             {p.name}
@@ -100,7 +100,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
                         <input type="hidden" name="personId" value={personId} />
                         <input type="hidden" name="week" value={weekId} />
                         <input type="hidden" name="itemId" value={b.itemId} />
-                        <button type="submit" aria-label={`Zrobione: ${b.title}`} />
+                        <button type="submit" aria-label={`Done: ${b.title}`} />
                       </form>
                     ) : null}
                   </div>
@@ -115,7 +115,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
       </div>
 
       <section className="card">
-        <h2 style={{ marginTop: 0 }}>Pytania dnia</h2>
+        <h2 style={{ marginTop: 0 }}>Questions of the day</h2>
         {model.questions.length ? (
           <ol className="list">
             {model.questions.map((qq) => (
@@ -125,11 +125,11 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
             ))}
           </ol>
         ) : (
-          <p className="muted">Brak pytań w tym tygodniu.</p>
+          <p className="muted">No questions this week.</p>
         )}
       </section>
       <section className="card">
-        <h2 style={{ marginTop: 0 }}>Dłuższe zadania</h2>
+        <h2 style={{ marginTop: 0 }}>Long tasks</h2>
         {model.gantt.length ? (
           <ul className="list">
             {model.gantt.map((g) => (
@@ -139,7 +139,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
             ))}
           </ul>
         ) : (
-          <p className="muted">Brak.</p>
+          <p className="muted">None.</p>
         )}
       </section>
     </main>

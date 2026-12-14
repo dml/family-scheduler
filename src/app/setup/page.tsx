@@ -32,13 +32,13 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   const { error } = await searchParams;
   return (
     <main className="narrow stack">
-      <h1>Pierwsze uruchomienie</h1>
-      <p className="muted">Utwórz konto pierwszego rodzica i zaloguj się swoim kontem Google. Kod konfiguracji jest w ustawieniach serwera (SETUP_CODE).</p>
-      {error ? <p className="error" role="alert">Zły kod konfiguracji</p> : null}
+      <h1>First-time setup</h1>
+      <p className="muted">Create the first parent's account and sign in with your Google account. The setup code is in the server settings (SETUP_CODE).</p>
+      {error ? <p className="error" role="alert">Wrong setup code</p> : null}
       <form action={start} className="stack">
-        <label>Imię<input name="name" required autoComplete="given-name" /></label>
-        <label>Kod konfiguracji<input name="setupCode" type="password" required autoComplete="off" /></label>
-        <button className="gsi" type="submit"><GoogleG /> Dalej: zaloguj się przez Google</button>
+        <label>Name<input name="name" required autoComplete="given-name" /></label>
+        <label>Setup code<input name="setupCode" type="password" required autoComplete="off" /></label>
+        <button className="gsi" type="submit"><GoogleG /> Next: sign in with Google</button>
       </form>
     </main>
   );

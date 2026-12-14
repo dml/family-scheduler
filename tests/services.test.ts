@@ -31,7 +31,7 @@ beforeEach(async () => {
 describe('permissions', () => {
   it('lets kids see siblings but not edit them', async () => {
     await expect(weeks.getWeek(jegor, ania.id, WEEK)).resolves.toBeTruthy();
-    await expect(weeks.getWeek(jegor, dima.id, WEEK)).rejects.toThrow(/uprawnień/);
+    await expect(weeks.getWeek(jegor, dima.id, WEEK)).rejects.toThrow(/Not allowed/);
     await expect(weeks.addEvent(jegor, ania.id, { title: 'x', date: '2026-12-14', start: '10:00', end: '11:00' })).rejects.toThrow();
   });
 
@@ -116,7 +116,7 @@ describe('family calendar', () => {
     if (!('event' in res)) throw new Error('expected event');
     const moved = await weeks.updateFamilyEvent(dima, res.event.id, { ...skate, start: '16:30', end: '18:00', personIds: [jegor.id] });
     expect('event' in moved && moved.event.start).toBe('16:30');
-    await expect(weeks.addFamilyEvent(jegor, { ...skate, personIds: [jegor.id] })).rejects.toThrow(/rodzic/);
+    await expect(weeks.addFamilyEvent(jegor, { ...skate, personIds: [jegor.id] })).rejects.toThrow(/Only a parent/);
     await expect(weeks.deleteFamilyEvent(jegor, res.event.id)).rejects.toThrow();
     await weeks.deleteFamilyEvent(dima, res.event.id);
     expect((await weeks.getWeek(dima, jegor.id, WEEK)).events).toEqual([]);

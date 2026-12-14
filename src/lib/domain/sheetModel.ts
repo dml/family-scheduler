@@ -1,5 +1,5 @@
 import type { CalEvent, ISODate, Item, LongTask, Question, WeekData } from './types';
-import { DAY_LONG, DAY_SHORT, ddmm, displayTime, fromMinutes, toMinutes, weekNumber, weekRangeLabel } from './week';
+import { DAYS, ddmm, displayTime, fromMinutes, type Lang, toMinutes, weekNumber, weekRangeLabel } from './week';
 
 /**
  * Unit-free model of the printed weekly sheet (and the week view in the app).
@@ -68,9 +68,11 @@ export interface SheetOptions {
   maxLongTasks?: number;
   /** Blocks at least this long get a second line with start–end time. */
   twoLineMinMinutes?: number;
+  /** Label language: the printed sheet is Polish, the web app English. */
+  lang?: Lang;
 }
 
-const DEFAULTS: Required<SheetOptions> = { start: '07:00', end: '20:30', maxLongTasks: 4, twoLineMinMinutes: 45 };
+const DEFAULTS: Required<SheetOptions> = { start: '07:00', end: '20:30', maxLongTasks: 4, twoLineMinMinutes: 45, lang: 'pl' };
 
 export function buildSheetModel(week: WeekData, options: SheetOptions = {}): SheetModel {
   const opt = { ...DEFAULTS, ...options };
@@ -112,8 +114,8 @@ export function buildSheetModel(week: WeekData, options: SheetOptions = {}): She
     blocks.sort((a, b) => a.startFrac - b.startFrac);
     return {
       date,
-      short: DAY_SHORT[i],
-      long: DAY_LONG[i],
+      short: DAYS[opt.lang].short[i],
+      long: DAYS[opt.lang].long[i],
       ddmm: ddmm(date),
       weekend: i >= 5,
       blocks,
@@ -126,11 +128,11 @@ export function buildSheetModel(week: WeekData, options: SheetOptions = {}): She
     hours.push({ label: fromMinutes(m), frac: (m - rangeStart) / span });
   }
 
-  const { rows, overflow } = buildGantt(week, opt.maxLongTasks);
+  const { rows, overflow } = buildGantt(week, opt.maxLongTasks, opt.lang);
 
   return {
     person: week.person,
-    title: `Tydzień ${weekNumber(week.weekId)} · ${weekRangeLabel(week.dates)}`,
+    title: `${opt.lang === 'en' ? 'Week' : 'Tydzień'} ${weekNumber(week.weekId)} · ${weekRangeLabel(week.dates, opt.lang)}`,
     range: { start: opt.start, end: opt.end, minutes: span },
     hours,
     days,
@@ -138,7 +140,7 @@ export function buildSheetModel(week: WeekData, options: SheetOptions = {}): She
     ganttOverflow: overflow,
     questions: questionsSorted.map((q) => {
       const idx = week.dates.indexOf(q.date);
-      return { id: q.id, label: qLabel.get(q.id)!, dayLabel: idx >= 0 ? `${DAY_LONG[idx]} ${ddmm(q.date)}` : ddmm(q.date), text: q.text };
+      return { id: q.id, label: qLabel.get(q.id)!, dayLabel: idx >= 0 ? `${DAYS[opt.lang].long[idx]} ${ddmm(q.date)}` : ddmm(q.date), text: q.text };
     }),
   };
 }
@@ -153,7 +155,7 @@ function itemsOn(items: Item[], date: ISODate): Item[] {
 }
 
 /** Long tasks plus all-day / multi-day calendar events that overlap the week, nearest due date first. */
-function buildGantt(week: WeekData, max: number): { rows: GanttRow[]; overflow: number } {
+function buildGantt(week: WeekData, max: number, lang: Lang): { rows: GanttRow[]; overflow: number } {
   const monday = week.dates[0];
   const sunday = week.dates[6];
   const fromTasks: (LongTask & { source: 'task'; family?: boolean })[] = week.longTasks.filter((t) => !t.done).map((t) => ({ ...t, source: 'task' }));
@@ -169,7 +171,7 @@ function buildGantt(week: WeekData, max: number): { rows: GanttRow[]; overflow: 
     return {
       id: t.id,
       title: t.title,
-      span: t.startDate === t.dueDate ? ddmm(t.startDate) : `od ${ddmm(t.startDate)} do ${ddmm(t.dueDate)}`,
+      span: t.startDate === t.dueDate ? ddmm(t.startDate) : lang === 'en' ? `${ddmm(t.startDate)} to ${ddmm(t.dueDate)}` : `od ${ddmm(t.startDate)} do ${ddmm(t.dueDate)}`,
       fromCol: from,
       toCol: to,
       continuesBefore: t.startDate < monday,

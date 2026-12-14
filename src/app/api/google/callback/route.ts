@@ -14,7 +14,7 @@ export async function GET(req: Request) {
   const state = url.searchParams.get('state');
   const code = url.searchParams.get('code');
   const fail = (message: string) => Response.redirect(`${e.APP_URL}/login?error=${encodeURIComponent(message)}`, 303);
-  if (!state || state !== session.oauthState || !code) return fail('Logowanie przerwane, spróbuj jeszcze raz');
+  if (!state || state !== session.oauthState || !code) return fail('Sign-in was interrupted, please try again');
 
   const { inviteCode, setupName } = session;
   Object.assign(session, { oauthState: undefined, inviteCode: undefined, setupName: undefined });
@@ -32,7 +32,7 @@ export async function GET(req: Request) {
     await session.save();
   } catch (err) {
     if (err instanceof LoginError) return fail(err.message);
-    return fail(`Nie udało się zalogować: ${(err as Error).message}`);
+    return fail(`Could not sign in: ${(err as Error).message}`);
   }
   return Response.redirect(`${e.APP_URL}${next}`, 303);
 }

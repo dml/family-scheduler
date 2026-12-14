@@ -9,14 +9,14 @@ export default async function ConnectPage({ searchParams }: { searchParams: Prom
   const local = env().DATA_BACKEND !== 'google';
   return (
     <main className="narrow stack">
-      <h1>Połącz konto Google</h1>
+      <h1>Connect your Google account</h1>
       <p className="muted">
-        {user.name}, Twoje kalendarze i arkusz z zadaniami zostaną na Twoim koncie Google. Aplikacja widzi tylko kalendarze, które wybierzesz, i tylko pliki, które sama utworzy.
+        {user.name}, your calendars and task sheet stay in your Google account. The app sees only the calendars you choose and only the files it creates itself.
       </p>
-      {local ? <p className="muted">Tryb lokalny (DATA_BACKEND=local): Google nie jest potrzebny.</p> : null}
-      {error ? <p className="error">Nie udało się połączyć: {error}</p> : null}
+      {local ? <p className="muted">Local mode (DATA_BACKEND=local): Google is not needed.</p> : null}
+      {error ? <p className="error">Could not connect: {error}</p> : null}
       <a className="button primary" href="/api/google/connect">
-        Połącz konto Google
+        Connect Google account
       </a>
     </main>
   );
