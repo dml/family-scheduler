@@ -121,6 +121,15 @@ export function createMcpServer(actor: User, { repo, weeks }: Pick<Services, 're
   );
 
   server.registerTool(
+    'share_event',
+    {
+      description: "Add family members as guests to an event on a person's own calendar (id and calendarId from list_events); they get a Google invitation. Given one occurrence of a repeating event, the whole series is shared, so call it once per series. Only events the person organizes can be shared. People without Google come back in skipped. Family events: update_family_event.",
+      inputSchema: { personId: z.string(), calendarId: z.string(), eventId: z.string(), withPersonIds: z.array(z.string()).min(1) },
+    },
+    async ({ personId, calendarId, eventId, withPersonIds }) => json(await weeks.shareEvent(actor, personId, calendarId, eventId, withPersonIds)),
+  );
+
+  server.registerTool(
     'list_family_events',
     { description: 'List events on the shared family calendar between two dates, with attendeeIds (who each event is for).', inputSchema: { from: date, to: date } },
     async ({ from, to }) => json(await weeks.listFamilyEvents(actor, from, to)),

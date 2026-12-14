@@ -175,6 +175,24 @@ export class WeekService {
     await this.personal.deleteEvent(target.id, calendarId, eventId);
   }
 
+  /** Adds family members as guests to an event on the person's own calendar; people without Google are skipped. */
+  async shareEvent(actor: User, targetId: string, calendarId: string, eventId: string, withIds: string[]): Promise<{ event: CalEvent; skipped?: string[] }> {
+    const target = await this.target(actor, targetId, 'edit');
+    if (calendarId === (await this.familyCalendar())?.calendarId) throw new Error('This is a family event — use update_family_event');
+    if (!withIds.length) throw new Error('Choose at least one person');
+    const emails: string[] = [];
+    const skipped: string[] = [];
+    for (const id of withIds) {
+      const person = await this.target(actor, id, 'view');
+      const email = (await this.repo.getGoogleLink(id))?.googleEmail;
+      if (email) emails.push(email);
+      else skipped.push(person.name);
+    }
+    if (!emails.length) throw new Error(`${skipped.join(', ')}: no Google account connected`);
+    const event = await this.personal.shareEvent(target.id, calendarId, eventId, emails);
+    return skipped.length ? { event, skipped } : { event };
+  }
+
   // ---- family calendar ------------------------------------------------------
   // One calendar on an admin's Google account; each event's guests are the family members it is for.
   // Google copies the event onto every guest's calendar and keeps the copies in sync.

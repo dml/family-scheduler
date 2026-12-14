@@ -210,6 +210,17 @@ export class GooglePersonalData implements PersonalDataSource {
     await c.calApi.events.delete({ calendarId, eventId, sendUpdates: 'all' });
   }
 
+  async shareEvent(userId: string, calendarId: string, eventId: string, emails: string[]): Promise<CalEvent> {
+    const c = await this.clients(userId);
+    const one = (await c.calApi.events.get({ calendarId, eventId })).data;
+    const ev = one.recurringEventId ? (await c.calApi.events.get({ calendarId, eventId: one.recurringEventId })).data : one;
+    if (ev.organizer && !ev.organizer.self) throw new Error(`Only the organizer can add guests: "${ev.summary}" was sent by ${ev.organizer.email}`);
+    const have = new Set((ev.attendees ?? []).map((a) => a.email?.toLowerCase()));
+    const attendees = [...(ev.attendees ?? []), ...emails.filter((e) => !have.has(e.toLowerCase())).map((email) => ({ email }))];
+    const res = await c.calApi.events.patch({ calendarId, eventId: ev.id!, sendUpdates: 'all', requestBody: { attendees } });
+    return this.mapEvent(res.data, calendarId)!;
+  }
+
   private mapEvent(ev: calendar_v3.Schema$Event, calendarId: string): CalEvent | undefined {
     if (ev.status === 'cancelled' || !ev.start) return undefined;
     if (ev.attendees?.some((a) => a.self && a.responseStatus === 'declined')) return undefined;

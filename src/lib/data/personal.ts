@@ -53,6 +53,8 @@ export interface PersonalDataSource {
   /** Creates (no eventId) or replaces an event with these guests; Google sends them the invitation or update. */
   writeEvent(userId: string, calendarId: string, e: EventInput, attendeeEmails: string[], eventId?: string): Promise<CalEvent>;
   deleteEvent(userId: string, calendarId: string, eventId: string): Promise<void>;
+  /** Adds guests to an event the person organizes (a whole series when given one occurrence); only the guest list changes. */
+  shareEvent(userId: string, calendarId: string, eventId: string, emails: string[]): Promise<CalEvent>;
   /** Lists the person's calendars (for the "pick your calendars" step). */
   listCalendars(userId: string): Promise<{ id: string; name: string; primary?: boolean }[]>;
 }

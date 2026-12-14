@@ -166,6 +166,14 @@ export class LocalPersonalData implements PersonalDataSource {
   async getEvent(userId: string, calendarId: string, eventId: string) {
     return (await this.loadCal(userId, calendarId)).find((e) => e.id === eventId);
   }
+  async shareEvent(userId: string, calendarId: string, eventId: string, emails: string[]) {
+    const events = await this.loadCal(userId, calendarId);
+    const uid = events.find((e) => e.id === eventId)?.uid;
+    if (!uid) throw new Error(`Event ${eventId} not found`);
+    for (const e of events.filter((x) => x.uid === uid)) e.attendeeEmails = [...new Set([...(e.attendeeEmails ?? []), ...emails])];
+    await this.saveCal(userId, calendarId, events);
+    return events.find((e) => e.id === eventId)!;
+  }
   async writeEvent(userId: string, calendarId: string, e: EventInput, attendeeEmails: string[], eventId?: string) {
     const events = await this.loadCal(userId, calendarId);
     const id = eventId ?? randomUUID();

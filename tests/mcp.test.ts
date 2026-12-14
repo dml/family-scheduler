@@ -78,6 +78,17 @@ describe('MCP tools', () => {
     expect(left.filter((e) => e.title.startsWith('Skatepark')).map((e) => e.date)).toEqual(['2026-12-21', '2026-12-23', '2027-01-04', '2027-01-06']);
   });
 
+  it('shares a whole series with family members, skipping people without Google', async () => {
+    const lider = { personId: jegor.id, title: 'Lider - Szkółka narciarska', date: '2027-01-09', start: '09:00', end: '12:00', repeat: { weekdays: [6], until: '2027-01-23' }, force: true };
+    await call('add_event', lider);
+    const [first] = (await call('list_events', { personId: jegor.id, from: '2027-01-09', to: '2027-01-09' })) as CalEvent[];
+    const res = await call('share_event', { personId: jegor.id, calendarId: first.calendarId, eventId: first.id, withPersonIds: [dima.id, ania.id] });
+    expect(res.skipped).toEqual(['Ania']);
+    const all = (await call('list_events', { personId: jegor.id, from: '2027-01-01', to: '2027-01-31' })) as CalEvent[];
+    expect(all.map((e) => [e.date, e.attendeeEmails])).toEqual(['2027-01-09', '2027-01-16', '2027-01-23'].map((d) => [d, ['Dima@example.com']]));
+    await expect(call('share_event', { personId: jegor.id, calendarId: 'family', eventId: 'x', withPersonIds: [dima.id] })).rejects.toThrow(/update_family_event/);
+  });
+
   it('refuses to delete a family event through delete_event', async () => {
     await expect(call('delete_event', { personId: jegor.id, calendarId: 'family', eventId: 'x' })).rejects.toThrow(/delete_family_event/);
   });
