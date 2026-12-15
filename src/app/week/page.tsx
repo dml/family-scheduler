@@ -43,7 +43,8 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
           <a className="button" href={q({ week: shiftWeek(weekId, 1) })}>Next →</a>
           <a className="button primary" href={`/api/pdf?people=${personId}&week=${weekId}`} target="_blank">Print PDF</a>
           {actor.role === 'admin' ? <a className="button" href="/family">Family</a> : null}
-          {actor.role === 'admin' ? <a className="button" href="/admin">Settings</a> : null}
+          <a className="button" href="/settings">Settings</a>
+          {actor.role === 'admin' ? <a className="button" href="/admin">Admin</a> : null}
           <form action="/api/auth/logout" method="post">
             <button type="submit">Sign out</button>
           </form>

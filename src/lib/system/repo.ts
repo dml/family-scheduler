@@ -29,6 +29,8 @@ export interface GoogleLink {
   /** Calendars the app shows for this person, and the one it writes new events to. */
   readCalendarIds: string[];
   writeCalendarId?: string;
+  /** The shared family calendar as this person has it in Google; set means they see family events without invitations. */
+  familyCalendarId?: string;
   /** The "Family Scheduler – <name>" spreadsheet in this person's Drive. */
   taskSheetId?: string;
   updatedAt: string;

@@ -45,14 +45,6 @@ async function decide(formData: FormData) {
   revalidatePath('/admin');
 }
 
-async function chooseFamilyCalendar(formData: FormData) {
-  'use server';
-  const actor = await requireAdmin();
-  const calendarId = String(formData.get('calendarId') ?? '');
-  if (calendarId) await getServices().weeks.setFamilyCalendar(actor, calendarId);
-  revalidatePath('/admin');
-}
-
 async function saveContact(formData: FormData) {
   'use server';
   const actor = await requireAdmin();
@@ -111,25 +103,19 @@ export default async function AdminPage() {
       <section className="card">
         <h2 style={{ marginTop: 0 }}>Family calendar</h2>
         <p className="muted">
-          General family events (vacations, school holidays) go into this calendar, and every family member gets them as invitations in their own Google calendars.{' '}
+          General family events (vacations, school holidays) go into this calendar. People who have it (Settings → Family) see them directly; everyone else with Google gets them as invitations.{' '}
           {fam ? <a href="/family">Family events →</a> : null}
         </p>
-        {fam && fam.ownerId !== actor.id ? <p className="muted">The calendar belongs to: {(await repo.getUser(fam.ownerId))?.name}.</p> : null}
-        {calendars.length === 0 ? (
-          <p className="muted">First connect your Google account (<a href="/connect">connect</a>), then create a calendar in Google Calendar, e.g. “Family”.</p>
+        {fam ? (
+          <p>
+            Family calendar: <strong>{calendars.find((c) => c.id === fam.calendarId)?.name ?? fam.calendarId}</strong>, through {(await repo.getUser(fam.ownerId))?.name}’s Google account.
+          </p>
         ) : (
-          <form action={chooseFamilyCalendar} className="row">
-            <label>Calendar
-              <select name="calendarId" defaultValue={fam?.ownerId === actor.id ? fam.calendarId : ''}>
-                <option value="" disabled>— choose —</option>
-                {calendars.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-            </label>
-            <button className="primary" type="submit">Save</button>
-          </form>
+          <p className="error">No family calendar yet.</p>
         )}
+        <p className="muted">
+          Each person picks their personal and family calendars in <a href="/settings">Settings</a>; a parent’s choice of Family sets this one. Share the family calendar with everyone in Google Calendar first.
+        </p>
       </section>
 
       <section className="card">

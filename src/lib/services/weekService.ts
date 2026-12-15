@@ -57,13 +57,13 @@ export class WeekService {
     const dates = weekDates(weekId);
     const [raw, family] = await Promise.all([this.personal.readWeek(target.id, dates), this.familyEvents(dates[0], dates[6])]);
     const items = [...expandTemplates(raw.templates, dates, raw.items), ...raw.items.filter((i) => !i.id.startsWith('tpl:'))];
-    const mine = family.filter((e) => e.attendeeIds?.includes(target.id));
+    const mine = await this.familyOf(target.id, family);
     return {
       person: { id: target.id, name: target.name, color: target.color },
       weekId,
       dates,
       lessons: raw.lessons,
-      events: [...withoutCopies(raw.events, mine), ...mine],
+      events: [...this.ownOnly(raw.events, family, mine), ...mine],
       items,
       questions: raw.questions,
       longTasks: raw.longTasks,
@@ -269,6 +269,19 @@ export class WeekService {
     await this.repo.setConfig(FAMILY_KEY, { ownerId: actor.id, calendarId } satisfies FamilyCalendar);
   }
 
+  /**
+   * Each person's own settings: calendars shown, the personal one (new events) and the shared family one.
+   * A parent choosing a family calendar also makes it the family calendar the app writes to.
+   */
+  async saveCalendarSettings(actor: User, s: { readCalendarIds: string[]; writeCalendarId?: string; familyCalendarId?: string }): Promise<void> {
+    const mine = new Set((await this.personal.listCalendars(actor.id)).map((c) => c.id));
+    const ids = [...s.readCalendarIds, s.writeCalendarId, s.familyCalendarId].filter((id): id is string => !!id);
+    if (ids.some((id) => !mine.has(id))) throw new Error('Unknown calendar');
+    if (s.familyCalendarId && s.familyCalendarId === s.writeCalendarId) throw new Error('The personal and the family calendar must be different');
+    await this.repo.upsertGoogleLink(actor.id, { readCalendarIds: s.readCalendarIds, writeCalendarId: s.writeCalendarId, familyCalendarId: s.familyCalendarId });
+    if (isAdmin(actor) && s.familyCalendarId && (await this.familyCalendar())?.calendarId !== s.familyCalendarId) await this.setFamilyCalendar(actor, s.familyCalendarId);
+  }
+
   /** Family events between two dates (inclusive), with guests mapped to user ids. Empty until a family calendar is chosen. */
   private async familyEvents(from: ISODate, to: ISODate): Promise<CalEvent[]> {
     const fam = await this.familyCalendar();
@@ -280,6 +293,19 @@ export class WeekService {
       family: true,
       attendeeIds: (e.attendeeEmails ?? []).map((m) => idByEmail.get(m.toLowerCase())).filter((id): id is string => !!id),
     }));
+  }
+
+  /** The family events a person sees: all of them when they have the family calendar, otherwise those they are a guest of. */
+  private async familyOf(personId: string, family: CalEvent[]): Promise<CalEvent[]> {
+    const fam = await this.familyCalendar();
+    if (fam && (await this.repo.getGoogleLink(personId))?.familyCalendarId === fam.calendarId) return family;
+    return family.filter((e) => e.attendeeIds?.includes(personId));
+  }
+
+  /** Own events without the family calendar itself (if shown) and without guest copies of family events. */
+  private ownOnly(own: CalEvent[], family: CalEvent[], mine: CalEvent[]): CalEvent[] {
+    const famIds = new Set(family.map((e) => e.calendarId));
+    return withoutCopies(own.filter((e) => !famIds.has(e.calendarId)), [...family, ...mine]);
   }
 
   /** Admin only: family events in a date range (all of them, whoever they are for). */
@@ -300,7 +326,7 @@ export class WeekService {
     const out: ConflictCheck = { conflicts: [], unchecked: [] };
     for (const id of personIds) {
       const person = await this.target(actor, id, 'view');
-      const mine = family.filter((f) => f.attendeeIds?.includes(id));
+      const mine = await this.familyOf(id, family);
       let own: CalEvent[];
       try {
         own = await this.personal.readEvents(id, from, to);
@@ -308,7 +334,7 @@ export class WeekService {
         out.unchecked.push(person.name);
         own = [];
       }
-      for (const ev of [...withoutCopies(own, mine), ...mine]) {
+      for (const ev of [...this.ownOnly(own, family, mine), ...mine]) {
         if ((!ignoreUid || ev.uid !== ignoreUid) && occ.some((o) => overlaps(o, ev))) {
           out.conflicts.push({ personId: id, name: person.name, title: ev.title, date: ev.date, start: ev.start, end: ev.end, allDay: ev.allDay, endDate: ev.endDate });
         }
@@ -336,7 +362,7 @@ export class WeekService {
 
   private async requireFamilyCalendar(): Promise<FamilyCalendar> {
     const fam = await this.familyCalendar();
-    if (!fam) throw new Error('First choose the family calendar in the parent settings (/admin)');
+    if (!fam) throw new Error('A parent must first choose the family calendar in Settings (/settings)');
     return fam;
   }
 
@@ -354,24 +380,31 @@ export class WeekService {
     return skipped.length ? { event, skipped } : { event };
   }
 
-  /** Every family member: those with Google become guests, the others are reported as skipped. */
-  private async familyGuests(): Promise<{ guests: { id: string; email: string }[]; skipped: string[] }> {
-    const links = new Map((await this.repo.listGoogleLinks()).map((l) => [l.userId, l.googleEmail]));
+  /**
+   * Who a family event reaches: people who have the family calendar see it directly; the others with Google
+   * are invited as guests; people without Google are skipped. `memberIds` = everyone reached (for conflicts).
+   */
+  private async familyGuests(): Promise<{ guests: { id: string; email: string }[]; memberIds: string[]; skipped: string[] }> {
+    const fam = await this.familyCalendar();
+    const links = new Map((await this.repo.listGoogleLinks()).map((l) => [l.userId, l]));
     const guests: { id: string; email: string }[] = [];
+    const memberIds: string[] = [];
     const skipped: string[] = [];
     for (const u of await this.repo.listUsers()) {
-      const email = links.get(u.id);
-      if (email) guests.push({ id: u.id, email });
-      else skipped.push(u.name);
+      const link = links.get(u.id);
+      if (!link?.googleEmail) skipped.push(u.name);
+      else {
+        memberIds.push(u.id);
+        if (link.familyCalendarId !== fam?.calendarId) guests.push({ id: u.id, email: link.googleEmail });
+      }
     }
-    if (!guests.length) throw new Error('Nobody in the family has connected Google yet');
-    return { guests, skipped };
+    return { guests, memberIds, skipped };
   }
 
   private async writeFamilyEvent(actor: User, e: EventInput, force: boolean, eventId?: string): Promise<WriteResult> {
     assert(isAdmin(actor), FAMILY_ADMIN_ONLY);
     const fam = await this.requireFamilyCalendar();
-    const { guests, skipped } = await this.familyGuests();
+    const { guests, memberIds, skipped } = await this.familyGuests();
     const extra = skipped.length ? { skipped } : {};
     let ignoreUid: string | undefined;
     if (eventId) {
@@ -380,7 +413,7 @@ export class WeekService {
       ignoreUid = existing.uid;
     }
     if (!force) {
-      const check = await this.checkConflicts(actor, guests.map((g) => g.id), e, ignoreUid);
+      const check = await this.checkConflicts(actor, memberIds, e, ignoreUid);
       if (check.conflicts.length || check.unchecked.length) return { ...check, ...extra };
     }
     const event = await this.personal.writeEvent(fam.ownerId, fam.calendarId, e, guests.map((g) => g.email), eventId);

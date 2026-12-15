@@ -122,6 +122,21 @@ describe('family calendar', () => {
     expect((await weeks.getWeek(dima, jegor.id, WEEK)).events).toEqual([]);
   });
 
+  it('does not invite people who have the family calendar, but still shows them its events', async () => {
+    await weeks.saveCalendarSettings(jegor, { readCalendarIds: ['local', 'family'], writeCalendarId: 'local', familyCalendarId: 'family' });
+    const res = await weeks.addFamilyEvent(dima, skate);
+    expect('event' in res && res.event.attendeeEmails).toEqual(['Dima@Example.com', 'Ania@Example.com']);
+    expect((await weeks.getWeek(dima, jegor.id, WEEK)).events.map((e) => e.title)).toEqual(['Skate Park']); // once, though 'family' is also shown
+    await expect(weeks.saveCalendarSettings(jegor, { readCalendarIds: [], writeCalendarId: 'family', familyCalendarId: 'family' })).rejects.toThrow(/must be different/);
+  });
+
+  it('lets a parent set the family calendar from their settings', async () => {
+    const toma = await repo.createUser({ name: 'Toma', role: 'admin', status: 'active' });
+    await weeks.saveCalendarSettings(toma, { readCalendarIds: ['local'], writeCalendarId: 'local', familyCalendarId: 'family' });
+    expect(await weeks.familyCalendar()).toEqual({ ownerId: dima.id, calendarId: 'family' }); // same calendar: owner kept
+    await expect(weeks.saveCalendarSettings(toma, { readCalendarIds: ['nope'] })).rejects.toThrow(/Unknown calendar/);
+  });
+
   it('counts a vacation (all-day) as busy and shows each event once', async () => {
     await weeks.addFamilyEvent(dima, { title: 'Urlop', date: '2026-12-19', allDay: true, endDate: '2026-12-27' });
     const res = await weeks.checkConflicts(dima, [ania.id], { title: 'x', date: '2026-12-20', start: '10:00', end: '11:00' });

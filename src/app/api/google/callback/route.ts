@@ -27,7 +27,7 @@ export async function GET(req: Request) {
     const user = await resolveLogin(repo, { email, signedInUserId: session.userId, inviteCode, setupName });
     const link = await repo.upsertGoogleLink(user.id, { googleEmail: email, refreshToken });
     await personal.ensureTaskSheet(user.id, user.name);
-    if (!link.readCalendarIds.length) next = '/connect/calendars';
+    if (!link.readCalendarIds.length) next = '/settings';
     session.userId = user.id;
     await session.save();
   } catch (err) {

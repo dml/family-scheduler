@@ -10,7 +10,7 @@ Status at hand-over: everything marked ✅ exists and was smoke-tested locally (
 - `WeekService` with permissions, ticks + points, undo, suggestions, recurring duties, timetable, questions, long tasks, events.
 - Weekly sheet PDF matching the mockup; `/api/pdf` (session or signed link).
 - MCP endpoint with 14 tools; `npm run mcp:token`.
-- Minimal UI (English since Dec 2026; the PDF stays Polish): `/week` (hour grid, tick to-dos), `/admin`, `/connect`, `/connect/calendars`.
+- Minimal UI (English since Dec 2026; the PDF stays Polish): `/week` (hour grid, tick to-dos), `/admin`, `/connect`, `/settings`.
 - Tests: crypto, ISO weeks, sheet model, services/permissions/ledger/invites (25 passing).
 
 ## Phase 1 — real Google, end to end

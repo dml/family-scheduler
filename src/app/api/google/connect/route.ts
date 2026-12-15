@@ -24,7 +24,7 @@ export async function GET(req: Request) {
       await getServices().personal.ensureTaskSheet(user.id, user.name);
       Object.assign(session, { userId: user.id, inviteCode: undefined, setupName: undefined });
       await session.save();
-      return Response.redirect(`${e.APP_URL}/connect/calendars`, 303);
+      return Response.redirect(`${e.APP_URL}/settings`, 303);
     } catch (err) {
       if (!(err instanceof LoginError)) throw err;
       return Response.redirect(`${e.APP_URL}/login?error=${encodeURIComponent(err.message)}`, 303);

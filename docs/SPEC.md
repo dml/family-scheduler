@@ -74,8 +74,10 @@ Tabs are neutral (`t1`…`t7`); every row is ONE encrypted cell.
 - Sharing takes names (case-insensitive) or raw emails. An unknown name is an error, so nothing is written until the contact exists; family members without Google are `skipped`.
 
 ### Family calendar
-- One Google calendar on an admin's account (e.g. "Rodzina"), picked on `/admin`; stored in config as `family:calendar` = `{ ownerId, calendarId }`. The app reads and writes it with that admin's Google connection.
-- **Every family member is a guest** of every family event (no per-event choice) (matched by `googleLinks.googleEmail`). Google invites them, copies the event onto their own calendars and keeps the copies in sync; the app never syncs anything itself.
+- One Google calendar (e.g. "Rodzina") shared with the family in Google Calendar; stored in config as `family:calendar` = `{ ownerId, calendarId }` and read/written with that parent's Google connection.
+- **`/settings` (everyone)**: Show (calendars the app reads), Personal (where new personal events go, `writeCalendarId`) and Family (`googleLinks.familyCalendarId`; must differ from Personal). A parent choosing Family also sets `family:calendar` (owner = that parent) when it differs.
+- People who have the family calendar see all its events directly and are not invited; everyone else with Google is a guest. The family calendar is never counted twice in a week (it is left out of "own" events, and guest copies are dropped).
+- **Every family member gets every family event** (no per-event choice) (matched by `googleLinks.googleEmail`). Google invites them, copies the event onto their own calendars and keeps the copies in sync; the app never syncs anything itself.
 - A person's week shows the family events they are a guest of, in a neutral colour (web and PDF); their own guest copy (same iCalUID) is dropped so nothing shows twice. Declined invitations are left out.
 - Only admins add, change and delete family events (`/family`, MCP).
 - Family members without a Google account yet are left out of the guests and reported as `skipped`; the event is written for the rest.
