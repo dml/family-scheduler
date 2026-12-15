@@ -62,9 +62,17 @@ Tabs are neutral (`t1`…`t7`); every row is ONE encrypted cell.
 | approvals | todo suggestions and ticks made outside the app, waiting for an admin |
 | config | point values (`points:<templateId or itemId>`), MCP token hash and owner, settings |
 
+### Where events go
+- **Your own calendar by default**: `add_event` writes to the actor's chosen write calendar (another person's only when asked), optionally with guests (`shareWith`). `share_event` adds guests to an existing event later.
+- **The family calendar is for general family events** (vacations, holidays). `move_to_family_calendar` moves an event (a whole series) from the family calendar owner's own calendar onto it with Google `events.move` and invites everyone.
+
+### Contacts (sharing)
+- Name → email, admin only, on `/admin` and via MCP (`list_contacts`, `set_contact`, `remove_contact`); stored encrypted in config `contacts`. Family members are included automatically with their Google sign-in email (a manual row with the same name wins).
+- Sharing takes names (case-insensitive) or raw emails. An unknown name is an error, so nothing is written until the contact exists; family members without Google are `skipped`.
+
 ### Family calendar
 - One Google calendar on an admin's account (e.g. "Rodzina"), picked on `/admin`; stored in config as `family:calendar` = `{ ownerId, calendarId }`. The app reads and writes it with that admin's Google connection.
-- Each family event's **guests are the family members it is for** (matched by `googleLinks.googleEmail`). Google invites them, copies the event onto their own calendars and keeps the copies in sync; the app never syncs anything itself.
+- **Every family member is a guest** of every family event (no per-event choice) (matched by `googleLinks.googleEmail`). Google invites them, copies the event onto their own calendars and keeps the copies in sync; the app never syncs anything itself.
 - A person's week shows the family events they are a guest of, in a neutral colour (web and PDF); their own guest copy (same iCalUID) is dropped so nothing shows twice. Declined invitations are left out.
 - Only admins add, change and delete family events (`/family`, MCP).
 - Family members without a Google account yet are left out of the guests and reported as `skipped`; the event is written for the rest.
@@ -103,9 +111,9 @@ Implementation: `buildSheetModel()` (unit-free fractions) → `WeeklySheet.tsx` 
 
 ## 6. MCP (Claude Code)
 `POST /api/mcp`, stateless Streamable HTTP, `Authorization: Bearer <token>`, created on `/admin` ("Nowy token MCP", shown once for 5 minutes together with ready `mcpServers` JSON for HTTP clients and for stdio-only clients via `mcp-remote`) or with `npm run mcp:token`. One token at a time; a new one replaces the old.
-Tools: `list_people`, `get_week`, `add_item`, `add_recurring_duty`, `set_timetable`, `add_question`, `add_long_task`, `add_event`, `list_events`, `delete_event`, `share_event`, `complete_item`, `undo_tick`, `list_suggestions`, `approve_suggestion`, `adjust_points`, `get_pdf_link` (24 h signed link), `list_family_events`, `check_conflicts`, `add_family_event`, `update_family_event`, `delete_family_event`. `add_event` and the family tools return conflicts instead of writing unless `force: true`.
+Tools: `list_people`, `get_week`, `add_item`, `add_recurring_duty`, `set_timetable`, `add_question`, `add_long_task`, `add_event`, `list_events`, `delete_event`, `share_event`, `list_contacts`, `set_contact`, `remove_contact`, `move_to_family_calendar`, `complete_item`, `undo_tick`, `list_suggestions`, `approve_suggestion`, `adjust_points`, `get_pdf_link` (24 h signed link), `list_family_events`, `check_conflicts`, `add_family_event`, `update_family_event`, `delete_family_event`. `add_event` and the family tools return conflicts instead of writing unless `force: true`.
 - Events take an optional `repeat: { weekdays, until }` (weekly, at most a year): Google stores an RRULE series and the app reads it back as occurrences; the conflict check covers every occurrence. Deleting an occurrence (`delete_event` with its id) cancels only that one.
-- `share_event` adds family members as guests to an event on a person's own calendar (the whole series for a repeating one; only events the person organizes). Only the guest list changes; people without Google are `skipped`.
+- `share_event` adds contacts (by name) as guests to an event on a person's own calendar (the whole series for a repeating one; only events the person organizes). Only the guest list changes; people without Google are `skipped`.
 - Every event the app writes is signed: description `#raccoons` (search Google Calendar for it) and the shared extended property `src=raccoons`; reads return it as `managed: true`.
 - Travel time is part of the event: it starts earlier by the travel time and the title says so (e.g. "Skatepark (w tym 30 min dojazdu)").
 - Tests: `tests/mcp.test.ts` runs the tools over an in-memory MCP connection.

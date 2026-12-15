@@ -8,12 +8,19 @@ import { assert, canEdit, canView, isAdmin } from './permissions';
 
 const FAMILY_KEY = 'family:calendar';
 const FAMILY_ADMIN_ONLY = 'Only a parent can plan family events';
+const CONTACTS_KEY = 'contacts';
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface FamilyCalendar {
   ownerId: string;
   calendarId: string;
 }
-export type FamilyEventInput = EventInput & { personIds: string[] };
+/** Someone events can be shared with: a manual contact, or a family member's Google sign-in email. */
+export interface Contact {
+  name: string;
+  email: string;
+  family?: boolean;
+}
 export interface Conflict extends EventInput {
   personId: string;
   name: string;
@@ -24,7 +31,7 @@ export interface ConflictCheck {
 }
 /**
  * Either the written event, or (nothing written) the conflicts to show before trying again with `force`.
- * `skipped`: family members left out of a family event because they have no Google account yet.
+ * `skipped`: family members left out as guests because they have no Google account yet.
  */
 export type WriteResult = ({ event: CalEvent } | ConflictCheck) & { skipped?: string[] };
 
@@ -153,13 +160,15 @@ export class WeekService {
    * Kids' events go straight onto their calendar (admins can delete them in Google Calendar).
    * When the person is already busy, nothing is written and the conflicts come back; `force` writes anyway.
    */
-  async addEvent(actor: User, targetId: string, e: EventInput, force = false): Promise<WriteResult> {
+  async addEvent(actor: User, targetId: string, e: EventInput, force = false, shareWith: string[] = []): Promise<WriteResult> {
     const target = await this.target(actor, targetId, 'edit');
+    const guests = shareWith.length ? await this.resolveGuests(actor, shareWith) : { emails: [], userIds: [] };
+    const extra = guests.skipped ? { skipped: guests.skipped } : {};
     if (!force) {
-      const check = await this.checkConflicts(actor, [target.id], e);
-      if (check.conflicts.length) return check;
+      const check = await this.checkConflicts(actor, [...new Set([target.id, ...guests.userIds])], e);
+      if (check.conflicts.length) return { ...check, ...extra };
     }
-    return { event: await this.personal.addEvent(target.id, e) };
+    return { event: await this.personal.addEvent(target.id, e, guests.emails), ...extra };
   }
 
   /** Events on the person's own shown calendars (not the family calendar) between two dates, inclusive. */
@@ -175,26 +184,79 @@ export class WeekService {
     await this.personal.deleteEvent(target.id, calendarId, eventId);
   }
 
-  /** Adds family members as guests to an event on the person's own calendar; people without Google are skipped. */
-  async shareEvent(actor: User, targetId: string, calendarId: string, eventId: string, withIds: string[]): Promise<{ event: CalEvent; skipped?: string[] }> {
+  /** Adds contacts (by name) as guests to an event on the person's own calendar. */
+  async shareEvent(actor: User, targetId: string, calendarId: string, eventId: string, names: string[]): Promise<{ event: CalEvent; skipped?: string[] }> {
     const target = await this.target(actor, targetId, 'edit');
-    if (calendarId === (await this.familyCalendar())?.calendarId) throw new Error('This is a family event — use update_family_event');
-    if (!withIds.length) throw new Error('Choose at least one person');
+    if (calendarId === (await this.familyCalendar())?.calendarId) throw new Error('Family events are already shared with everyone');
+    const { emails, skipped } = await this.resolveGuests(actor, names);
+    const event = await this.personal.shareEvent(target.id, calendarId, eventId, emails);
+    return skipped ? { event, skipped } : { event };
+  }
+
+  // ---- contacts -------------------------------------------------------------
+  // Name → email for sharing. Family members are included automatically with their Google sign-in email.
+
+  /** Admin only: manual contacts plus family members (a manual row with the same name wins). */
+  async listContacts(actor: User): Promise<Contact[]> {
+    assert(isAdmin(actor));
+    const manual = (await this.repo.getConfig<Record<string, string>>(CONTACTS_KEY)) ?? {};
+    const out: Contact[] = Object.entries(manual).map(([name, email]) => ({ name, email }));
+    const taken = new Set(out.map((c) => c.name.toLowerCase()));
+    const links = new Map((await this.repo.listGoogleLinks()).map((l) => [l.userId, l.googleEmail]));
+    for (const u of await this.repo.listUsers()) {
+      const email = links.get(u.id);
+      if (email && !taken.has(u.name.toLowerCase())) out.push({ name: u.name, email, family: true });
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async setContact(actor: User, name: string, email: string): Promise<void> {
+    assert(isAdmin(actor));
+    name = name.trim();
+    email = email.trim();
+    if (!name) throw new Error('Name is required');
+    if (!EMAIL.test(email)) throw new Error(`Not an email address: ${email}`);
+    const manual = (await this.repo.getConfig<Record<string, string>>(CONTACTS_KEY)) ?? {};
+    const same = Object.keys(manual).find((k) => k.toLowerCase() === name.toLowerCase());
+    if (same) delete manual[same];
+    await this.repo.setConfig(CONTACTS_KEY, { ...manual, [name]: email });
+  }
+
+  async removeContact(actor: User, name: string): Promise<void> {
+    assert(isAdmin(actor));
+    const manual = (await this.repo.getConfig<Record<string, string>>(CONTACTS_KEY)) ?? {};
+    const same = Object.keys(manual).find((k) => k.toLowerCase() === name.trim().toLowerCase());
+    if (!same) throw new Error(`No contact named ${name}`);
+    delete manual[same];
+    await this.repo.setConfig(CONTACTS_KEY, manual);
+  }
+
+  /**
+   * Names (or raw emails) → guest emails. Family members without Google go to `skipped`; an unknown name
+   * throws so nothing is written and the caller can add the contact first.
+   */
+  private async resolveGuests(actor: User, names: string[]): Promise<{ emails: string[]; userIds: string[]; skipped?: string[] }> {
+    if (!names.length) throw new Error('Choose at least one person');
+    const contacts = await this.listContacts(actor);
+    const users = await this.repo.listUsers();
+    const links = new Map((await this.repo.listGoogleLinks()).map((l) => [l.googleEmail.toLowerCase(), l.userId]));
     const emails: string[] = [];
     const skipped: string[] = [];
-    for (const id of withIds) {
-      const person = await this.target(actor, id, 'view');
-      const email = (await this.repo.getGoogleLink(id))?.googleEmail;
+    for (const raw of names) {
+      const name = raw.trim();
+      const email = EMAIL.test(name) ? name : contacts.find((c) => c.name.toLowerCase() === name.toLowerCase())?.email;
       if (email) emails.push(email);
-      else skipped.push(person.name);
+      else if (users.some((u) => u.name.toLowerCase() === name.toLowerCase())) skipped.push(name);
+      else throw new Error(`Unknown contact: ${name} — add it with set_contact (or on /admin)`);
     }
     if (!emails.length) throw new Error(`${skipped.join(', ')}: no Google account connected`);
-    const event = await this.personal.shareEvent(target.id, calendarId, eventId, emails);
-    return skipped.length ? { event, skipped } : { event };
+    const unique = [...new Set(emails)];
+    const userIds = unique.map((m) => links.get(m.toLowerCase())).filter((id): id is string => !!id);
+    return { emails: unique, userIds, ...(skipped.length ? { skipped } : {}) };
   }
 
   // ---- family calendar ------------------------------------------------------
-  // One calendar on an admin's Google account; each event's guests are the family members it is for.
+  // One calendar on an admin's Google account for general family events; every family member with Google is a guest.
   // Google copies the event onto every guest's calendar and keeps the copies in sync.
 
   async familyCalendar(): Promise<FamilyCalendar | undefined> {
@@ -255,13 +317,13 @@ export class WeekService {
     return out;
   }
 
-  /** Admin only: adds a family event with these people as guests; returns conflicts instead unless `force`. */
-  async addFamilyEvent(actor: User, input: FamilyEventInput, force = false): Promise<WriteResult> {
+  /** Admin only: adds a family event (every family member is a guest); returns conflicts instead unless `force`. */
+  async addFamilyEvent(actor: User, input: EventInput, force = false): Promise<WriteResult> {
     return this.writeFamilyEvent(actor, input, force);
   }
 
   /** Admin only: replaces a family event (time, title, guests); Google updates every guest's copy. */
-  async updateFamilyEvent(actor: User, eventId: string, input: FamilyEventInput, force = false): Promise<WriteResult> {
+  async updateFamilyEvent(actor: User, eventId: string, input: EventInput, force = false): Promise<WriteResult> {
     return this.writeFamilyEvent(actor, input, force, eventId);
   }
 
@@ -278,19 +340,37 @@ export class WeekService {
     return fam;
   }
 
-  private async writeFamilyEvent(actor: User, { personIds, ...e }: FamilyEventInput, force: boolean, eventId?: string): Promise<WriteResult> {
+  /**
+   * Admin only: moves an event (a whole series when given one occurrence) from the family calendar owner's
+   * own calendar onto the family calendar and invites every family member.
+   */
+  async moveToFamily(actor: User, calendarId: string, eventId: string): Promise<{ event: CalEvent; skipped?: string[] }> {
     assert(isAdmin(actor), FAMILY_ADMIN_ONLY);
     const fam = await this.requireFamilyCalendar();
-    if (!personIds.length) throw new Error('Choose at least one person');
+    if (calendarId === fam.calendarId) throw new Error('This event is already on the family calendar');
+    const { guests, skipped } = await this.familyGuests();
+    const event = await this.personal.moveEvent(fam.ownerId, calendarId, eventId, fam.calendarId, guests.map((g) => g.email));
+    return skipped.length ? { event, skipped } : { event };
+  }
+
+  /** Every family member: those with Google become guests, the others are reported as skipped. */
+  private async familyGuests(): Promise<{ guests: { id: string; email: string }[]; skipped: string[] }> {
+    const links = new Map((await this.repo.listGoogleLinks()).map((l) => [l.userId, l.googleEmail]));
     const guests: { id: string; email: string }[] = [];
     const skipped: string[] = [];
-    for (const id of personIds) {
-      const person = await this.target(actor, id, 'view');
-      const email = (await this.repo.getGoogleLink(id))?.googleEmail;
-      if (email) guests.push({ id, email });
-      else skipped.push(person.name);
+    for (const u of await this.repo.listUsers()) {
+      const email = links.get(u.id);
+      if (email) guests.push({ id: u.id, email });
+      else skipped.push(u.name);
     }
-    if (!guests.length) throw new Error(`${skipped.join(', ')}: no Google account connected`);
+    if (!guests.length) throw new Error('Nobody in the family has connected Google yet');
+    return { guests, skipped };
+  }
+
+  private async writeFamilyEvent(actor: User, e: EventInput, force: boolean, eventId?: string): Promise<WriteResult> {
+    assert(isAdmin(actor), FAMILY_ADMIN_ONLY);
+    const fam = await this.requireFamilyCalendar();
+    const { guests, skipped } = await this.familyGuests();
     const extra = skipped.length ? { skipped } : {};
     let ignoreUid: string | undefined;
     if (eventId) {

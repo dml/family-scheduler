@@ -2,11 +2,11 @@ import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { requireAdmin } from '@/lib/auth/session';
-import type { CalEvent } from '@/lib/domain/types';
+import type { CalEvent, EventInput } from '@/lib/domain/types';
 import { addDays, ddmm, todayIn } from '@/lib/domain/week';
 import { env } from '@/lib/env';
 import { getServices } from '@/lib/server';
-import type { Conflict, FamilyEventInput } from '@/lib/services/weekService';
+import type { Conflict } from '@/lib/services/weekService';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,12 +16,12 @@ const FLASH = 'fs_family';
 /** The last submitted form and its conflicts, kept for one page view so the admin can confirm "add anyway". */
 interface Flash {
   eventId?: string;
-  input: FamilyEventInput;
+  input: EventInput;
   conflicts: Conflict[];
   unchecked: string[];
 }
 
-function readForm(formData: FormData): { eventId?: string; input: FamilyEventInput; force: boolean } {
+function readForm(formData: FormData): { eventId?: string; input: EventInput; force: boolean } {
   const s = (k: string) => String(formData.get(k) ?? '').trim();
   const allDay = formData.get('allDay') === 'on';
   return {
@@ -34,7 +34,6 @@ function readForm(formData: FormData): { eventId?: string; input: FamilyEventInp
       start: allDay ? undefined : s('start') || undefined,
       end: allDay ? undefined : s('end') || undefined,
       endDate: allDay ? s('endDate') || undefined : undefined,
-      personIds: formData.getAll('personIds').map(String),
     },
   };
 }
@@ -70,7 +69,7 @@ const when = (e: Pick<CalEvent, 'date' | 'start' | 'end' | 'allDay' | 'endDate'>
       : `${ddmm(e.date)}, all day`
     : `${ddmm(e.date)} ${e.start}${e.end ? `–${e.end}` : ''}`;
 
-/** Admins plan shared family events: each event is for chosen family members, who get it on their own Google calendars. */
+/** Admins plan general family events: every family member is a guest and gets them on their own Google calendar. */
 export default async function FamilyPage({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
   const actor = await requireAdmin();
   const { repo, weeks } = getServices();
@@ -84,12 +83,12 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
   const raw = (await cookies()).get(FLASH)?.value;
   const flash = raw ? (JSON.parse(raw) as Flash) : undefined;
   const editing = edit ? events.find((e) => e.id === edit) : undefined;
-  const form: Partial<FamilyEventInput> & { eventId?: string } =
+  const form: Partial<EventInput> & { eventId?: string } =
     flash && flash.eventId === (edit || undefined)
       ? { eventId: flash.eventId, ...flash.input }
       : editing
-        ? { eventId: editing.id, ...editing, personIds: editing.attendeeIds }
-        : { personIds: users.map((u) => u.id) };
+        ? { eventId: editing.id, ...editing }
+        : {};
   const pending = flash && flash.eventId === (edit || undefined) ? flash : undefined;
 
   return (
@@ -157,14 +156,7 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
                 </label>
                 <label>Last day<input type="date" name="endDate" defaultValue={form.endDate} /></label>
               </div>
-              <fieldset className="row">
-                <legend>For whom</legend>
-                {users.map((u) => (
-                  <label key={u.id} style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <input type="checkbox" name="personIds" value={u.id} defaultChecked={form.personIds?.includes(u.id)} /> {u.name}
-                  </label>
-                ))}
-              </fieldset>
+              <p className="muted">Every family member is invited.</p>
               <div className="row">
                 <button className="primary" type="submit">{form.eventId ? 'Save' : 'Add'}</button>
                 {pending ? (

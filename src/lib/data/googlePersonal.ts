@@ -212,12 +212,29 @@ export class GooglePersonalData implements PersonalDataSource {
 
   async shareEvent(userId: string, calendarId: string, eventId: string, emails: string[]): Promise<CalEvent> {
     const c = await this.clients(userId);
-    const one = (await c.calApi.events.get({ calendarId, eventId })).data;
-    const ev = one.recurringEventId ? (await c.calApi.events.get({ calendarId, eventId: one.recurringEventId })).data : one;
-    if (ev.organizer && !ev.organizer.self) throw new Error(`Only the organizer can add guests: "${ev.summary}" was sent by ${ev.organizer.email}`);
+    return this.addGuests(c.calApi, calendarId, await this.seriesOf(c.calApi, calendarId, eventId), emails);
+  }
+
+  async moveEvent(userId: string, fromCalendarId: string, eventId: string, toCalendarId: string, emails: string[]): Promise<CalEvent> {
+    const c = await this.clients(userId);
+    const ev = await this.seriesOf(c.calApi, fromCalendarId, eventId);
+    // events.move keeps the id, recurrence and existing guests' copies; it only works within one account.
+    const moved = (await c.calApi.events.move({ calendarId: fromCalendarId, eventId: ev.id!, destination: toCalendarId, sendUpdates: 'none' })).data;
+    return this.addGuests(c.calApi, toCalendarId, moved, emails);
+  }
+
+  /** The event itself, or its series when given one occurrence; refuses events someone else organizes. */
+  private async seriesOf(calApi: calendar_v3.Calendar, calendarId: string, eventId: string): Promise<calendar_v3.Schema$Event> {
+    const one = (await calApi.events.get({ calendarId, eventId })).data;
+    const ev = one.recurringEventId ? (await calApi.events.get({ calendarId, eventId: one.recurringEventId })).data : one;
+    if (ev.organizer && !ev.organizer.self) throw new Error(`Only the organizer can change guests: "${ev.summary}" was sent by ${ev.organizer.email}`);
+    return ev;
+  }
+
+  private async addGuests(calApi: calendar_v3.Calendar, calendarId: string, ev: calendar_v3.Schema$Event, emails: string[]): Promise<CalEvent> {
     const have = new Set((ev.attendees ?? []).map((a) => a.email?.toLowerCase()));
     const attendees = [...(ev.attendees ?? []), ...emails.filter((e) => !have.has(e.toLowerCase())).map((email) => ({ email }))];
-    const res = await c.calApi.events.patch({ calendarId, eventId: ev.id!, sendUpdates: 'all', requestBody: { attendees } });
+    const res = await calApi.events.patch({ calendarId, eventId: ev.id!, sendUpdates: 'all', requestBody: { attendees } });
     return this.mapEvent(res.data, calendarId)!;
   }
 
@@ -301,11 +318,12 @@ export class GooglePersonalData implements PersonalDataSource {
     await this.upsertRow(userId, 'LongTasks', t as unknown as Record<string, unknown> & { id: string });
     return t;
   }
-  async addEvent(userId: string, e: EventInput): Promise<CalEvent> {
+  async addEvent(userId: string, e: EventInput, attendeeEmails: string[] = []): Promise<CalEvent> {
     const c = await this.clients(userId);
     const calendarId = c.link.writeCalendarId ?? 'primary';
-    const res = await c.calApi.events.insert({ calendarId, requestBody: this.eventBody(e) });
-    return { ...e, id: res.data.id!, calendarId, uid: res.data.iCalUID ?? undefined, managed: true };
+    const guests = attendeeEmails.length ? { attendees: attendeeEmails.map((email) => ({ email })) } : {};
+    const res = await c.calApi.events.insert({ calendarId, sendUpdates: attendeeEmails.length ? 'all' : 'none', requestBody: { ...this.eventBody(e), ...guests } });
+    return { ...e, id: res.data.id!, calendarId, uid: res.data.iCalUID ?? undefined, managed: true, ...(attendeeEmails.length ? { attendeeEmails } : {}) };
   }
   async listCalendars(userId: string) {
     const c = await this.clients(userId);

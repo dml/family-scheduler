@@ -46,7 +46,7 @@ beforeEach(async () => {
 
 describe('MCP tools', () => {
   it('adds a vacation for everyone, skipping people without Google', async () => {
-    const vacation = { title: 'Urlop', date: '2026-12-28', endDate: '2027-01-03', allDay: true, personIds: [dima.id, jegor.id, ania.id] };
+    const vacation = { title: 'Urlop', date: '2026-12-28', endDate: '2027-01-03', allDay: true };
     const res = await call('add_family_event', vacation);
     expect(res.skipped).toEqual(['Ania']);
     expect(res.event.attendeeEmails).toEqual(['Dima@example.com', 'Jegor@example.com']);
@@ -78,15 +78,29 @@ describe('MCP tools', () => {
     expect(left.filter((e) => e.title.startsWith('Skatepark')).map((e) => e.date)).toEqual(['2026-12-21', '2026-12-23', '2027-01-04', '2027-01-06']);
   });
 
-  it('shares a whole series with family members, skipping people without Google', async () => {
-    const lider = { personId: jegor.id, title: 'Lider - Szkółka narciarska', date: '2027-01-09', start: '09:00', end: '12:00', repeat: { weekdays: [6], until: '2027-01-23' }, force: true };
-    await call('add_event', lider);
-    const [first] = (await call('list_events', { personId: jegor.id, from: '2027-01-09', to: '2027-01-09' })) as CalEvent[];
-    const res = await call('share_event', { personId: jegor.id, calendarId: first.calendarId, eventId: first.id, withPersonIds: [dima.id, ania.id] });
+  it('shares a whole series by contact name, skipping family without Google and refusing unknown names', async () => {
+    const lider = { title: 'Lider - Szkółka narciarska', date: '2027-01-09', start: '09:00', end: '12:00', repeat: { weekdays: [6], until: '2027-01-23' } };
+    expect((await call('add_event', lider)).event.calendarId).toBe('local'); // the actor's own calendar by default
+    const [first] = (await call('list_events', { personId: dima.id, from: '2027-01-09', to: '2027-01-09' })) as CalEvent[];
+    const share = { calendarId: first.calendarId, eventId: first.id };
+    await expect(call('share_event', { ...share, with: ['Babcia'] })).rejects.toThrow(/Unknown contact: Babcia/);
+    await call('set_contact', { name: 'Babcia', email: 'babcia@example.com' });
+    expect((await call('list_contacts', {})).map((c: { name: string }) => c.name)).toEqual(['Babcia', 'Dima', 'Jegor']);
+    const res = await call('share_event', { ...share, with: ['jegor', 'Babcia', 'Ania'] });
     expect(res.skipped).toEqual(['Ania']);
-    const all = (await call('list_events', { personId: jegor.id, from: '2027-01-01', to: '2027-01-31' })) as CalEvent[];
-    expect(all.map((e) => [e.date, e.attendeeEmails])).toEqual(['2027-01-09', '2027-01-16', '2027-01-23'].map((d) => [d, ['Dima@example.com']]));
-    await expect(call('share_event', { personId: jegor.id, calendarId: 'family', eventId: 'x', withPersonIds: [dima.id] })).rejects.toThrow(/update_family_event/);
+    const all = (await call('list_events', { personId: dima.id, from: '2027-01-01', to: '2027-01-31' })) as CalEvent[];
+    expect(all.map((e) => [e.date, e.attendeeEmails])).toEqual(['2027-01-09', '2027-01-16', '2027-01-23'].map((d) => [d, ['Jegor@example.com', 'babcia@example.com']]));
+  });
+
+  it('adds an event shared with contacts, and moves an own event to the family calendar for everyone', async () => {
+    const res = await call('add_event', { title: 'Kino', date: '2027-01-15', start: '18:00', end: '20:00', shareWith: ['Jegor'] });
+    expect(res.event.attendeeEmails).toEqual(['Jegor@example.com']);
+    const moved = await call('move_to_family_calendar', { calendarId: res.event.calendarId, eventId: res.event.id });
+    expect(moved.skipped).toEqual(['Ania']);
+    expect(moved.event.attendeeEmails).toEqual(['Jegor@example.com', 'Dima@example.com']);
+    expect(await call('list_events', { personId: dima.id, from: '2027-01-15', to: '2027-01-15' })).toEqual([]);
+    const fam = (await call('list_family_events', { from: '2027-01-15', to: '2027-01-15' })) as CalEvent[];
+    expect(fam.map((e) => [e.title, e.attendeeIds?.length])).toEqual([['Kino', 2]]);
   });
 
   it('refuses to delete a family event through delete_event', async () => {

@@ -43,7 +43,8 @@ export interface PersonalDataSource {
   saveLongTask(userId: string, t: LongTask): Promise<LongTask>;
 
   /** Adds an event to the person's chosen write calendar. */
-  addEvent(userId: string, e: EventInput): Promise<CalEvent>;
+  /** Adds an event to the person's chosen calendar; guests (if any) get a Google invitation. */
+  addEvent(userId: string, e: EventInput, attendeeEmails?: string[]): Promise<CalEvent>;
 
   /** Events from all the person's shown calendars between two dates (inclusive), declined invitations left out. */
   readEvents(userId: string, from: ISODate, to: ISODate): Promise<CalEvent[]>;
@@ -55,6 +56,8 @@ export interface PersonalDataSource {
   deleteEvent(userId: string, calendarId: string, eventId: string): Promise<void>;
   /** Adds guests to an event the person organizes (a whole series when given one occurrence); only the guest list changes. */
   shareEvent(userId: string, calendarId: string, eventId: string, emails: string[]): Promise<CalEvent>;
+  /** Moves an event (whole series for an occurrence) to another calendar of the same person and adds these guests. */
+  moveEvent(userId: string, fromCalendarId: string, eventId: string, toCalendarId: string, emails: string[]): Promise<CalEvent>;
   /** Lists the person's calendars (for the "pick your calendars" step). */
   listCalendars(userId: string): Promise<{ id: string; name: string; primary?: boolean }[]>;
 }

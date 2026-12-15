@@ -53,6 +53,20 @@ async function chooseFamilyCalendar(formData: FormData) {
   revalidatePath('/admin');
 }
 
+async function saveContact(formData: FormData) {
+  'use server';
+  const actor = await requireAdmin();
+  await getServices().weeks.setContact(actor, String(formData.get('name') ?? ''), String(formData.get('email') ?? ''));
+  revalidatePath('/admin');
+}
+
+async function removeContact(formData: FormData) {
+  'use server';
+  const actor = await requireAdmin();
+  await getServices().weeks.removeContact(actor, String(formData.get('name')));
+  revalidatePath('/admin');
+}
+
 /** Replaces the MCP token (owned by this admin) and shows it once, like invite links. */
 async function newMcpToken() {
   'use server';
@@ -82,6 +96,7 @@ export default async function AdminPage() {
   const flash = (await cookies()).get('fs_invite')?.value;
   const fresh = flash ? (JSON.parse(flash) as { userId: string; link: string }) : undefined;
   const ledgerBreak = await repo.verifyLedger();
+  const contacts = await weeks.listContacts(actor);
   const mcpToken = (await cookies()).get('fs_mcp')?.value;
   const mcpOwnerId = await repo.getConfig<string>('mcp:actorId');
   const mcpOwner = users.find((u) => u.id === mcpOwnerId);
@@ -96,7 +111,7 @@ export default async function AdminPage() {
       <section className="card">
         <h2 style={{ marginTop: 0 }}>Family calendar</h2>
         <p className="muted">
-          Shared events (vacations, school holidays, activities) go into this calendar, and the chosen people get them as invitations in their own Google calendars.{' '}
+          General family events (vacations, school holidays) go into this calendar, and every family member gets them as invitations in their own Google calendars.{' '}
           {fam ? <a href="/family">Family events →</a> : null}
         </p>
         {fam && fam.ownerId !== actor.id ? <p className="muted">The calendar belongs to: {(await repo.getUser(fam.ownerId))?.name}.</p> : null}
@@ -153,6 +168,36 @@ export default async function AdminPage() {
             </select>
           </label>
           <button className="primary" type="submit">Invite</button>
+        </form>
+      </section>
+
+      <section className="card">
+        <h2 style={{ marginTop: 0 }}>Contacts</h2>
+        <p className="muted">Names you can share events with (e.g. “share with Toma”). Family members are included with their Google email.</p>
+        <table>
+          <tbody>
+            {contacts.map((c) => (
+              <tr key={c.name}>
+                <td>{c.name}</td>
+                <td>{c.email}</td>
+                <td>
+                  {c.family ? (
+                    <span className="muted">family</span>
+                  ) : (
+                    <form action={removeContact}>
+                      <input type="hidden" name="name" value={c.name} />
+                      <button type="submit">Remove</button>
+                    </form>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <form action={saveContact} className="row" style={{ marginTop: 12 }}>
+          <label>Name<input name="name" required /></label>
+          <label>Email<input name="email" type="email" required /></label>
+          <button className="primary" type="submit">Save</button>
         </form>
       </section>
 
