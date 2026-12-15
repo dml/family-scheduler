@@ -56,6 +56,8 @@ export interface PersonalDataSource {
   deleteEvent(userId: string, calendarId: string, eventId: string): Promise<void>;
   /** Adds guests to an event the person organizes (a whole series when given one occurrence); only the guest list changes. */
   shareEvent(userId: string, calendarId: string, eventId: string, emails: string[]): Promise<CalEvent>;
+  /** Removes one guest from an event (a whole series for an occurrence) without notifying anyone; Google drops their copy. */
+  removeGuest(userId: string, calendarId: string, eventId: string, email: string): Promise<void>;
   /** Moves an event (whole series for an occurrence) to another calendar, possibly another person's, and adds these guests. */
   moveEvent(from: { userId: string; calendarId: string }, eventId: string, to: { userId: string; calendarId: string }, emails: string[]): Promise<CalEvent>;
   /** Lists the person's calendars (for the "pick your calendars" step). */

@@ -254,6 +254,13 @@ export class GooglePersonalData implements PersonalDataSource {
     return ev;
   }
 
+  async removeGuest(userId: string, calendarId: string, eventId: string, email: string): Promise<void> {
+    const c = await this.clients(userId);
+    const ev = await this.seriesOf(c.calApi, calendarId, eventId);
+    const attendees = (ev.attendees ?? []).filter((a) => a.email?.toLowerCase() !== email.toLowerCase());
+    await c.calApi.events.patch({ calendarId, eventId: ev.id!, sendUpdates: 'none', requestBody: { attendees } });
+  }
+
   private async addGuests(calApi: calendar_v3.Calendar, calendarId: string, ev: calendar_v3.Schema$Event, emails: string[]): Promise<CalEvent> {
     const have = new Set((ev.attendees ?? []).map((a) => a.email?.toLowerCase()));
     const attendees = [...(ev.attendees ?? []), ...emails.filter((e) => !have.has(e.toLowerCase())).map((email) => ({ email }))];

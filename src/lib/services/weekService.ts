@@ -25,6 +25,18 @@ export interface Conflict extends EventInput {
   personId: string;
   name: string;
 }
+/** An event on a person's own calendar that repeats a family event. */
+export interface Duplicate {
+  title: string;
+  date: ISODate;
+  start?: string;
+  end?: string;
+  calendarId: string;
+  eventId: string;
+  /** copy: their guest copy of the family event; same: a separate event with the same title and time. */
+  kind: 'copy' | 'same';
+  familyEventId: string;
+}
 export interface ConflictCheck {
   conflicts: Conflict[];
   unchecked: string[];
@@ -306,6 +318,56 @@ export class WeekService {
   private ownOnly(own: CalEvent[], family: CalEvent[], mine: CalEvent[]): CalEvent[] {
     const famIds = new Set(family.map((e) => e.calendarId));
     return withoutCopies(own.filter((e) => !famIds.has(e.calendarId)), [...family, ...mine]);
+  }
+
+  /**
+   * Events on the person's own calendars that duplicate a family event between two dates: their guest copy
+   * (same iCalUID) or a separate event with the same title and time.
+   */
+  async familyDuplicates(actor: User, targetId: string, from: ISODate, to: ISODate): Promise<Duplicate[]> {
+    const target = await this.target(actor, targetId, 'edit');
+    const family = await this.familyEvents(from, to);
+    const famIds = new Set(family.map((e) => e.calendarId));
+    const key = (e: CalEvent) => [e.title.trim().toLowerCase(), e.date, e.allDay ? e.endDate ?? e.date : `${e.start}-${e.end}`].join('|');
+    const byUid = new Map(family.filter((e) => e.uid).map((e) => [`${e.uid}|${e.date}`, e]));
+    const byKey = new Map(family.map((e) => [key(e), e]));
+    const own = (await this.personal.readEvents(target.id, from, to)).filter((e) => !famIds.has(e.calendarId));
+    const out: Duplicate[] = [];
+    for (const e of own) {
+      const copyOf = e.uid ? byUid.get(`${e.uid}|${e.date}`) : undefined;
+      const same = copyOf ? undefined : byKey.get(key(e));
+      const match = copyOf ?? same;
+      if (match) out.push({ title: e.title, date: e.date, start: e.start, end: e.end, calendarId: e.calendarId!, eventId: e.id, kind: copyOf ? 'copy' : 'same', familyEventId: match.id });
+    }
+    return out;
+  }
+
+  /**
+   * Removes the duplicates found by familyDuplicates. A guest copy goes by taking the person off the family
+   * event's guest list (only when they have the family calendar in Settings, otherwise the copy is how they see it);
+   * a separate same event is deleted.
+   */
+  async removeFamilyDuplicates(actor: User, targetId: string, from: ISODate, to: ISODate): Promise<{ removed: Duplicate[]; kept: Duplicate[] }> {
+    assert(isAdmin(actor), FAMILY_ADMIN_ONLY);
+    const fam = await this.requireFamilyCalendar();
+    const dups = await this.familyDuplicates(actor, targetId, from, to);
+    const link = await this.repo.getGoogleLink(targetId);
+    const hasFamily = link?.familyCalendarId === fam.calendarId;
+    const removed: Duplicate[] = [];
+    const kept: Duplicate[] = [];
+    const unguested = new Set<string>();
+    for (const d of dups) {
+      if (d.kind === 'same') {
+        await this.personal.deleteEvent(targetId, d.calendarId, d.eventId);
+        removed.push(d);
+      } else if (hasFamily && link?.googleEmail) {
+        // One guest-list change covers every occurrence of a series.
+        if (!unguested.has(d.familyEventId)) await this.personal.removeGuest(fam.ownerId, fam.calendarId, d.familyEventId, link.googleEmail);
+        unguested.add(d.familyEventId);
+        removed.push(d);
+      } else kept.push(d);
+    }
+    return { removed, kept };
   }
 
   /** Admin only: family events in a date range (all of them, whoever they are for). */

@@ -18,11 +18,13 @@ let weeks: WeekService;
 let dima: User;
 let jegor: User;
 let ania: User;
+let personal: LocalPersonalData;
 
 beforeEach(async () => {
   rows = new MemoryRowStore();
   repo = new Repo(new SystemStore(rows, parseKeyRing(randomBytes(32).toString('base64'), 1), 0));
-  weeks = new WeekService(repo, new LocalPersonalData(mkdtempSync(path.join(tmpdir(), 'fs-'))));
+  personal = new LocalPersonalData(mkdtempSync(path.join(tmpdir(), 'fs-')));
+  weeks = new WeekService(repo, personal);
   dima = await repo.createUser({ name: 'Dima', role: 'admin', status: 'active' });
   jegor = await repo.createUser({ name: 'Jegor', role: 'kid', status: 'active' });
   ania = await repo.createUser({ name: 'Ania', role: 'kid', status: 'active' });
@@ -135,6 +137,24 @@ describe('family calendar', () => {
     await weeks.saveCalendarSettings(toma, { readCalendarIds: ['local'], writeCalendarId: 'local', familyCalendarId: 'family' });
     expect(await weeks.familyCalendar()).toEqual({ ownerId: dima.id, calendarId: 'family' }); // same calendar: owner kept
     await expect(weeks.saveCalendarSettings(toma, { readCalendarIds: ['nope'] })).rejects.toThrow(/Unknown calendar/);
+  });
+
+  it('finds and removes duplicates of family events in a personal calendar', async () => {
+    const res = await weeks.addFamilyEvent(dima, skate);
+    if (!('event' in res)) throw new Error('expected event');
+    // Google would put a guest copy (same iCalUID) in Dima's calendar; Dima also typed the same event by hand.
+    const data = await personal.load(dima.id);
+    data.events.push({ ...skate, id: 'copy1', uid: res.event.uid, calendarId: 'local' }, { ...skate, title: 'skate park ', id: 'hand1', uid: 'hand1', calendarId: 'local' });
+    data.events.push({ ...skate, title: 'Basen', id: 'other', uid: 'other', calendarId: 'local' });
+    await personal.save(dima.id, data);
+    const found = await weeks.familyDuplicates(dima, dima.id, '2026-12-14', '2026-12-20');
+    expect(found.map((d) => [d.eventId, d.kind])).toEqual([['copy1', 'copy'], ['hand1', 'same']]);
+    // Without the family calendar in Settings the copy is how Dima sees the event, so it stays.
+    expect((await weeks.removeFamilyDuplicates(dima, dima.id, '2026-12-14', '2026-12-20')).kept.map((d) => d.eventId)).toEqual(['copy1']);
+    await weeks.saveCalendarSettings(dima, { readCalendarIds: ['local'], writeCalendarId: 'local', familyCalendarId: 'family' });
+    expect((await weeks.removeFamilyDuplicates(dima, dima.id, '2026-12-14', '2026-12-20')).removed.map((d) => d.eventId)).toEqual(['copy1']);
+    expect((await weeks.listFamilyEvents(dima, '2026-12-16', '2026-12-16'))[0].attendeeEmails).not.toContain('Dima@Example.com');
+    expect((await personal.load(dima.id)).events.map((e) => e.id)).toEqual(['copy1', 'other']); // Google would drop copy1 itself
   });
 
   it('counts a vacation (all-day) as busy and shows each event once', async () => {

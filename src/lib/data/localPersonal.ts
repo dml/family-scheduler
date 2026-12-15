@@ -174,6 +174,13 @@ export class LocalPersonalData implements PersonalDataSource {
     await this.saveCal(userId, calendarId, events);
     return events.find((e) => e.id === eventId)!;
   }
+  async removeGuest(userId: string, calendarId: string, eventId: string, email: string) {
+    const events = await this.loadCal(userId, calendarId);
+    const uid = events.find((e) => e.id === eventId)?.uid;
+    if (!uid) throw new Error(`Event ${eventId} not found`);
+    for (const e of events.filter((x) => x.uid === uid)) e.attendeeEmails = (e.attendeeEmails ?? []).filter((m) => m.toLowerCase() !== email.toLowerCase());
+    await this.saveCal(userId, calendarId, events);
+  }
   async moveEvent(from: { userId: string; calendarId: string }, eventId: string, to: { userId: string; calendarId: string }, emails: string[]) {
     const src = await this.loadCal(from.userId, from.calendarId);
     const uid = src.find((e) => e.id === eventId)?.uid;

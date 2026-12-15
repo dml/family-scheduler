@@ -157,6 +157,24 @@ export function createMcpServer(actor: User, { repo, weeks }: Pick<Services, 're
   );
 
   server.registerTool(
+    'find_family_duplicates',
+    {
+      description: "List events on a person's own calendars that duplicate a family event between two dates: kind 'copy' = their invitation copy of the family event, 'same' = a separate event with the same title and time. Writes nothing; show the list to the user before remove_family_duplicates.",
+      inputSchema: { personId: z.string(), from: date, to: date },
+    },
+    async ({ personId, from, to }) => json(await weeks.familyDuplicates(actor, personId, from, to)),
+  );
+
+  server.registerTool(
+    'remove_family_duplicates',
+    {
+      description: "Remove what find_family_duplicates lists for the same person and dates (only after the user confirms). 'same' events are deleted; for 'copy' the person is taken off the family event's guests, which only happens when they have the family calendar in Settings (otherwise it is kept and returned in kept).",
+      inputSchema: { personId: z.string(), from: date, to: date },
+    },
+    async ({ personId, from, to }) => json(await weeks.removeFamilyDuplicates(actor, personId, from, to)),
+  );
+
+  server.registerTool(
     'list_family_events',
     { description: 'List events on the family calendar between two dates, with attendeeIds.', inputSchema: { from: date, to: date } },
     async ({ from, to }) => json(await weeks.listFamilyEvents(actor, from, to)),
