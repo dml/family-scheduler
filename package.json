@@ -31,9 +31,12 @@
   "devDependencies": {
     "@expo-google-fonts/inter": "^0.4.3",
     "@expo-google-fonts/space-grotesk": "^0.4.1",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

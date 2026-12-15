@@ -1,55 +1,79 @@
-/* Minimal styles for the starter. Replace freely; the printed sheet is styled in src/lib/pdf. */
-:root {
-  --ink: #111827;
-  --muted: #4b5563;
-  --rule: #b8bfc9;
-  --soft: #f3f4f6;
-  --accent: #1d4ed8;
-  font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  color: var(--ink);
+/* Tailwind v4. The printed sheet is styled separately in src/lib/pdf.
+   Hand-written rules live in the base/components layers so Tailwind utilities can override them. */
+@import "tailwindcss";
+
+/* App colours as Tailwind tokens: text-ink, text-muted, border-rule, bg-soft, bg-accent, … */
+@theme {
+  --color-ink: #111827;
+  --color-muted: #4b5563;
+  --color-rule: #b8bfc9;
+  --color-soft: #f3f4f6;
+  --color-accent: #1d4ed8;
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
-* { box-sizing: border-box; }
-body { margin: 0; background: #fff; }
-main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 64px; }
-main.narrow { max-width: 440px; }
-h1 { font-size: 28px; margin: 0 0 16px; }
-h2 { font-size: 18px; margin: 24px 0 8px; }
-a { color: var(--accent); }
-.stack { display: flex; flex-direction: column; gap: 12px; }
-.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
-input, select { font: inherit; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; color: var(--ink); min-height: 44px; }
-button, .button { font: inherit; min-height: 44px; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--rule); background: #fff; color: var(--ink); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
-button.primary, .button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-button:disabled { opacity: 0.6; cursor: default; }
-.error { color: #b91c1c; }
-.muted { color: var(--muted); }
-.card { border: 1px solid var(--rule); border-radius: 10px; padding: 16px; }
-table { border-collapse: collapse; width: 100%; }
-th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e5e7eb; font-size: 14px; }
 
-/* week grid (web) */
-.week { border: 1px solid var(--rule); border-radius: 8px; overflow-x: auto; }
-.week-head, .week-body { display: grid; grid-template-columns: 52px repeat(7, minmax(120px, 1fr)); min-width: 900px; }
-.week-head > div { padding: 6px 8px; background: var(--soft); border-left: 1px solid var(--rule); font-weight: 700; font-size: 14px; }
-.week-head > div:first-child { border-left: 0; }
-.week-body { position: relative; }
-.axis { position: relative; }
-.axis span { position: absolute; right: 6px; font-size: 12px; color: var(--muted); }
-.day { position: relative; border-left: 1px solid var(--rule); }
-.day.weekend { background: #f6f7f9; }
-.hourline { position: absolute; left: 52px; right: 0; border-top: 1px solid #e3e6ea; z-index: 1; }
-.block { position: absolute; left: 3px; right: 3px; z-index: 2; border-radius: 4px; padding: 1px 5px; font-size: 12px; line-height: 14px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
-.block.lesson { background: #eceff3; border: 1px solid var(--rule); }
-.block.event { border: 1.5px solid var(--accent); }
-.block.todo { background: #fff; border: 1.5px dashed #374151; }
-.block.done { opacity: 0.55; text-decoration: line-through; }
-.block form { position: absolute; inset: 0; }
-.block form button { all: unset; position: absolute; inset: 0; cursor: pointer; }
-.list { margin: 0; padding-left: 18px; }
+@layer base {
+  :root {
+    --ink: var(--color-ink);
+    --muted: var(--color-muted);
+    --rule: var(--color-rule);
+    --soft: var(--color-soft);
+    --accent: var(--color-accent);
+    font-family: var(--font-sans);
+    color: var(--ink);
+  }
+  /* Undo the Preflight resets the existing pages rely on. */
+  p, pre { margin: 1em 0; }
+  ul, ol { list-style: revert; padding-left: 40px; }
+  h3 { font-size: 1.17em; font-weight: 700; margin: 1em 0; }
+  h1, h2 { font-weight: 700; }
+  svg { display: inline; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; }
+  main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 64px; }
+  main.narrow { max-width: 440px; }
+  h1 { font-size: 28px; margin: 0 0 16px; }
+  h2 { font-size: 18px; margin: 24px 0 8px; }
+  a { color: var(--accent); }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
+  input, select { font: inherit; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; color: var(--ink); min-height: 44px; }
+  button, .button { font: inherit; min-height: 44px; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--rule); background: #fff; color: var(--ink); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+  button.primary, .button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: 0.6; cursor: default; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e5e7eb; font-size: 14px; }
+}
 
-/* Google sign-in button (Google branding guidelines: light theme) */
-.gsi { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 0 16px; border: 1px solid #747775; border-radius: 22px; background: #fff; color: #1f1f1f; font: 500 15px/1 Roboto, Arial, sans-serif; text-decoration: none; }
-.gsi:hover { background: #f8f9fa; }
-.gsi:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-footer.site { max-width: 1280px; margin: 0 auto; padding: 16px; font-size: 13px; color: var(--muted); }
+@layer components {
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .error { color: #b91c1c; }
+  .muted { color: var(--muted); }
+  .card { border: 1px solid var(--rule); border-radius: 10px; padding: 16px; }
+
+  /* week grid (web) */
+  .week { border: 1px solid var(--rule); border-radius: 8px; overflow-x: auto; }
+  .week-head, .week-body { display: grid; grid-template-columns: 52px repeat(7, minmax(120px, 1fr)); min-width: 900px; }
+  .week-head > div { padding: 6px 8px; background: var(--soft); border-left: 1px solid var(--rule); font-weight: 700; font-size: 14px; }
+  .week-head > div:first-child { border-left: 0; }
+  .week-body { position: relative; }
+  .axis { position: relative; }
+  .axis span { position: absolute; right: 6px; font-size: 12px; color: var(--muted); }
+  .day { position: relative; border-left: 1px solid var(--rule); }
+  .day.weekend { background: #f6f7f9; }
+  .hourline { position: absolute; left: 52px; right: 0; border-top: 1px solid #e3e6ea; z-index: 1; }
+  .block { position: absolute; left: 3px; right: 3px; z-index: 2; border-radius: 4px; padding: 1px 5px; font-size: 12px; line-height: 14px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+  .block.lesson { background: #eceff3; border: 1px solid var(--rule); }
+  .block.event { border: 1.5px solid var(--accent); }
+  .block.todo { background: #fff; border: 1.5px dashed #374151; }
+  .block.done { opacity: 0.55; text-decoration: line-through; }
+  .block form { position: absolute; inset: 0; }
+  .block form button { all: unset; position: absolute; inset: 0; cursor: pointer; }
+  .list { margin: 0; padding-left: 18px; }
+
+  /* Google sign-in button (Google branding guidelines: light theme) */
+  .gsi { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 0 16px; border: 1px solid #747775; border-radius: 22px; background: #fff; color: #1f1f1f; font: 500 15px/1 Roboto, Arial, sans-serif; text-decoration: none; }
+  .gsi:hover { background: #f8f9fa; }
+  .gsi:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  footer.site { max-width: 1280px; margin: 0 auto; padding: 16px; font-size: 13px; color: var(--muted); }
+}

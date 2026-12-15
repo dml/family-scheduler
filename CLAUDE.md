@@ -7,6 +7,7 @@ Read `docs/SPEC.md` before changing behaviour, and pick work from `docs/TASKS.md
 - Next.js 16 (App Router, TypeScript, React 19) — deploys to AWS Amplify Gen 3 (SSR, `amplify.jsonc`, `aws amplifygen3`; push to `master` = production) and runs as a plain Node server.
 - Login: Google only (OAuth sign-in = identity + Calendar/Drive access, invite-only); sessions in an encrypted cookie (`iron-session`).
 - Data: each person's own Google account (their calendars + a "Family Scheduler – <name>" spreadsheet) and one fully encrypted system spreadsheet reached with a service account.
+- Web styling: Tailwind CSS v4 (`@tailwindcss/postcss`, `postcss.config.mjs`). Config lives in `src/app/globals.css` (`@theme` tokens `ink`, `muted`, `rule`, `soft`, `accent`); hand-written rules sit in `@layer base`/`components` so utilities override them. Tailwind does not apply to the PDF.
 - PDF: `@react-pdf/renderer` with bundled Inter / Space Grotesk TTFs in `assets/fonts` (Polish glyphs).
 - MCP: stateless Streamable HTTP at `/api/mcp` (`@modelcontextprotocol/sdk`), bearer token.
 
