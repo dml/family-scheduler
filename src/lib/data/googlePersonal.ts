@@ -215,12 +215,35 @@ export class GooglePersonalData implements PersonalDataSource {
     return this.addGuests(c.calApi, calendarId, await this.seriesOf(c.calApi, calendarId, eventId), emails);
   }
 
-  async moveEvent(userId: string, fromCalendarId: string, eventId: string, toCalendarId: string, emails: string[]): Promise<CalEvent> {
-    const c = await this.clients(userId);
-    const ev = await this.seriesOf(c.calApi, fromCalendarId, eventId);
-    // events.move keeps the id, recurrence and existing guests' copies; it only works within one account.
-    const moved = (await c.calApi.events.move({ calendarId: fromCalendarId, eventId: ev.id!, destination: toCalendarId, sendUpdates: 'none' })).data;
-    return this.addGuests(c.calApi, toCalendarId, moved, emails);
+  async moveEvent(from: { userId: string; calendarId: string }, eventId: string, to: { userId: string; calendarId: string }, emails: string[]): Promise<CalEvent> {
+    const src = await this.clients(from.userId);
+    const ev = await this.seriesOf(src.calApi, from.calendarId, eventId);
+    if (from.userId === to.userId) {
+      // events.move keeps the id, recurrence and existing guests' copies; it only works within one account.
+      const moved = (await src.calApi.events.move({ calendarId: from.calendarId, eventId: ev.id!, destination: to.calendarId, sendUpdates: 'none' })).data;
+      return this.addGuests(src.calApi, to.calendarId, moved, emails);
+    }
+    // Across accounts: copy (with the series rule) into the target calendar first, then delete the original.
+    const dst = await this.clients(to.userId);
+    const have = new Set((ev.attendees ?? []).map((a) => a.email?.toLowerCase()));
+    const attendees = [...(ev.attendees ?? []).map((a) => ({ email: a.email })), ...emails.filter((e) => !have.has(e.toLowerCase())).map((email) => ({ email }))];
+    const copy = (
+      await dst.calApi.events.insert({
+        calendarId: to.calendarId,
+        sendUpdates: 'all',
+        requestBody: {
+          summary: ev.summary,
+          description: ev.description || SIGNATURE,
+          extendedProperties: { shared: { src: SIGNATURE.slice(1) } },
+          start: ev.start,
+          end: ev.end,
+          recurrence: ev.recurrence,
+          attendees,
+        },
+      })
+    ).data;
+    await src.calApi.events.delete({ calendarId: from.calendarId, eventId: ev.id!, sendUpdates: 'all' });
+    return this.mapEvent(copy, to.calendarId)!;
   }
 
   /** The event itself, or its series when given one occurrence; refuses events someone else organizes. */

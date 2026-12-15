@@ -62,9 +62,12 @@ Tabs are neutral (`t1`…`t7`); every row is ONE encrypted cell.
 | approvals | todo suggestions and ticks made outside the app, waiting for an admin |
 | config | point values (`points:<templateId or itemId>`), MCP token hash and owner, settings |
 
-### Where events go
-- **Your own calendar by default**: `add_event` writes to the actor's chosen write calendar (another person's only when asked), optionally with guests (`shareWith`). `share_event` adds guests to an existing event later.
-- **The family calendar is for general family events** (vacations, holidays). `move_to_family_calendar` moves an event (a whole series) from the family calendar owner's own calendar onto it with Google `events.move` and invites everyone.
+### Which calendar?
+- **Family calendar** (`add_family_event`): the whole family as a unit — vacations and trips together, school holidays and breaks, public holidays, family celebrations, house events (moving, guests staying). Every family member is a guest.
+- **Personal** (`add_event`): one person's activity, even when others come along — trainings, lessons, doctor, a kid's party. It goes into the calendar of the person it is about (Skate Park → Jegor's calendar); the people who come along or must know (parents driving) are guests (`shareWith`, or `share_event` later).
+- **Private** (`add_event`, no guests): school timetable and anything only for that person.
+- When unsure, Claude asks ("for the whole family, or Jegor's with you as guests?").
+- `move_to_family_calendar` moves a personal event (a whole series) onto the family calendar and invites everyone: Google `events.move` within the owner's account, otherwise copy into the family calendar then delete the original (old guests get a cancellation and a new invitation).
 
 ### Contacts (sharing)
 - Name → email, admin only, on `/admin` and via MCP (`list_contacts`, `set_contact`, `remove_contact`); stored encrypted in config `contacts`. Family members are included automatically with their Google sign-in email (a manual row with the same name wins).

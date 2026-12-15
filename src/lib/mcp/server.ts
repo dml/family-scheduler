@@ -93,10 +93,10 @@ export function createMcpServer(actor: User, { repo, weeks }: Pick<Services, 're
     'add_event',
     {
       description:
-        "Add an event (optionally weekly repeating) to a person's own Google calendar: by default yours (the user's); pass personId only when the user names someone else's calendar. shareWith: contact names (list_contacts) to invite as guests. General events for the whole family (vacations, holidays) go to add_family_event instead. Travel time is part of the event: start earlier by the travel time and say so in the title, e.g. 'Skate Park (incl. 30 min travel)' or in Polish 'Skatepark (w tym 30 min dojazdu)'. Write titles in the language the user uses. If the person is already busy then, nothing is added and the conflicts are returned; ask the user, then call again with force: true.",
-      inputSchema: { personId: z.string().optional(), ...eventShape, shareWith: z.array(z.string()).optional(), force: z.boolean().optional() },
+        "Add a personal event (optionally weekly repeating) to the Google calendar of the person it is about: personId = whose event it is (Skate Park for Jegor → Jegor). Others who come along or need to know (e.g. parents driving) go in shareWith as contact names (list_contacts); leave it empty for private things such as school lessons. Events for the whole family as a unit (vacations, school holidays, public holidays) go to add_family_event instead; if unsure, ask the user. Travel time is part of the event: start earlier by the travel time and say so in the title, e.g. 'Skate Park (incl. 30 min travel)' or in Polish 'Skatepark (w tym 30 min dojazdu)'. Write titles in the language the user uses. If the person is already busy then, nothing is added and the conflicts are returned; ask the user, then call again with force: true.",
+      inputSchema: { personId: z.string(), ...eventShape, shareWith: z.array(z.string()).optional(), force: z.boolean().optional() },
     },
-    async ({ personId, force, shareWith, ...e }) => json(await weeks.addEvent(actor, personId ?? actor.id, e, force, shareWith)),
+    async ({ personId, force, shareWith, ...e }) => json(await weeks.addEvent(actor, personId, e, force, shareWith)),
   );
 
   server.registerTool(
@@ -123,10 +123,10 @@ export function createMcpServer(actor: User, { repo, weeks }: Pick<Services, 're
   server.registerTool(
     'share_event',
     {
-      description: "Share an event on a person's own calendar (default: yours; id and calendarId from list_events) by adding contacts as guests; they get a Google invitation. `with`: contact names from list_contacts (or email addresses). An unknown name is an error: ask the user for the email and call set_contact first. Given one occurrence of a repeating event the whole series is shared, so call it once per series. Only events the person organizes can be shared. Family members without Google come back in skipped.",
-      inputSchema: { personId: z.string().optional(), calendarId: z.string(), eventId: z.string(), with: z.array(z.string()).min(1) },
+      description: "Share an event on a person's own calendar (id and calendarId from that person's list_events) by adding contacts as guests; they get a Google invitation. `with`: contact names from list_contacts (or email addresses). An unknown name is an error: ask the user for the email and call set_contact first. Given one occurrence of a repeating event the whole series is shared, so call it once per series. Only events the person organizes can be shared. Family members without Google come back in skipped.",
+      inputSchema: { personId: z.string(), calendarId: z.string(), eventId: z.string(), with: z.array(z.string()).min(1) },
     },
-    async ({ personId, calendarId, eventId, with: names }) => json(await weeks.shareEvent(actor, personId ?? actor.id, calendarId, eventId, names)),
+    async ({ personId, calendarId, eventId, with: names }) => json(await weeks.shareEvent(actor, personId, calendarId, eventId, names)),
   );
 
   server.registerTool('list_contacts', { description: 'List contacts (name → email) that events can be shared with; family members are included automatically (family: true).' }, async () =>
@@ -150,10 +150,10 @@ export function createMcpServer(actor: User, { repo, weeks }: Pick<Services, 're
   server.registerTool(
     'move_to_family_calendar',
     {
-      description: "Move an event from your own calendar (id and calendarId from list_events with your personId) to the family calendar; every family member is added as a guest. A repeating event moves as a whole series.",
-      inputSchema: { calendarId: z.string(), eventId: z.string() },
+      description: "Move an event from a person's own calendar (id and calendarId from that person's list_events) to the family calendar; every family member is added as a guest. A repeating event moves as a whole series; its old guests get a cancellation and a new invitation.",
+      inputSchema: { personId: z.string(), calendarId: z.string(), eventId: z.string() },
     },
-    async ({ calendarId, eventId }) => json(await weeks.moveToFamily(actor, calendarId, eventId)),
+    async ({ personId, calendarId, eventId }) => json(await weeks.moveToFamily(actor, personId, calendarId, eventId)),
   );
 
   server.registerTool(
@@ -172,7 +172,7 @@ export function createMcpServer(actor: User, { repo, weeks }: Pick<Services, 're
     'add_family_event',
     {
       description:
-        'Add a general family event (vacation, holidays, family trip) to the family calendar. Every family member is added as a guest automatically; people without a Google account are listed in `skipped`. If anyone is busy, nothing is added and the conflicts are returned; ask the user, then call again with force: true.',
+        'Add an event for the whole family as a unit (vacation, trips together, school holidays and breaks, public holidays, family celebrations) to the family calendar. One person\'s activity, even with others coming along, is add_event instead. Every family member is added as a guest automatically; people without a Google account are listed in `skipped`. If anyone is busy, nothing is added and the conflicts are returned; ask the user, then call again with force: true.',
       inputSchema: { ...eventShape, force: z.boolean().optional() },
     },
     async ({ force, ...input }) => json(await weeks.addFamilyEvent(actor, input, force)),

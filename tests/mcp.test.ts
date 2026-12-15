@@ -20,6 +20,7 @@ let weeks: WeekService;
 let dima: User;
 let jegor: User;
 let ania: User;
+let toma: User;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function call(name: string, args: Record<string, unknown>): Promise<any> {
@@ -34,8 +35,9 @@ beforeEach(async () => {
   weeks = new WeekService(repo, new LocalPersonalData(mkdtempSync(path.join(tmpdir(), 'fs-mcp-'))));
   dima = await repo.createUser({ name: 'Dima', role: 'admin', status: 'active' });
   jegor = await repo.createUser({ name: 'Jegor', role: 'kid', status: 'active' });
+  toma = await repo.createUser({ name: 'Toma', role: 'admin', status: 'active' });
   ania = await repo.createUser({ name: 'Ania', role: 'kid', status: 'active' }); // no Google account
-  for (const u of [dima, jegor]) await repo.upsertGoogleLink(u.id, { googleEmail: `${u.name}@example.com` });
+  for (const u of [dima, jegor, toma]) await repo.upsertGoogleLink(u.id, { googleEmail: `${u.name}@example.com` });
   await weeks.setFamilyCalendar(dima, 'family');
 
   const [a, b] = InMemoryTransport.createLinkedPair();
@@ -49,7 +51,7 @@ describe('MCP tools', () => {
     const vacation = { title: 'Urlop', date: '2026-12-28', endDate: '2027-01-03', allDay: true };
     const res = await call('add_family_event', vacation);
     expect(res.skipped).toEqual(['Ania']);
-    expect(res.event.attendeeEmails).toEqual(['Dima@example.com', 'Jegor@example.com']);
+    expect(res.event.attendeeEmails).toEqual(['Dima@example.com', 'Jegor@example.com', 'Toma@example.com']);
     const week = await call('get_week', { personId: jegor.id, week: '2026-W53' });
     expect(week.events.map((e: CalEvent) => e.title)).toEqual(['Urlop']);
   });
@@ -80,27 +82,29 @@ describe('MCP tools', () => {
 
   it('shares a whole series by contact name, skipping family without Google and refusing unknown names', async () => {
     const lider = { title: 'Lider - Szkółka narciarska', date: '2027-01-09', start: '09:00', end: '12:00', repeat: { weekdays: [6], until: '2027-01-23' } };
-    expect((await call('add_event', lider)).event.calendarId).toBe('local'); // the actor's own calendar by default
-    const [first] = (await call('list_events', { personId: dima.id, from: '2027-01-09', to: '2027-01-09' })) as CalEvent[];
-    const share = { calendarId: first.calendarId, eventId: first.id };
+    await call('add_event', { personId: jegor.id, ...lider });
+    const [first] = (await call('list_events', { personId: jegor.id, from: '2027-01-09', to: '2027-01-09' })) as CalEvent[];
+    expect(first.attendeeEmails).toBeUndefined(); // private until shared
+    const share = { personId: jegor.id, calendarId: first.calendarId, eventId: first.id };
     await expect(call('share_event', { ...share, with: ['Babcia'] })).rejects.toThrow(/Unknown contact: Babcia/);
     await call('set_contact', { name: 'Babcia', email: 'babcia@example.com' });
-    expect((await call('list_contacts', {})).map((c: { name: string }) => c.name)).toEqual(['Babcia', 'Dima', 'Jegor']);
-    const res = await call('share_event', { ...share, with: ['jegor', 'Babcia', 'Ania'] });
+    expect((await call('list_contacts', {})).map((c: { name: string }) => c.name)).toEqual(['Babcia', 'Dima', 'Jegor', 'Toma']);
+    const res = await call('share_event', { ...share, with: ['toma', 'Babcia', 'Ania'] });
     expect(res.skipped).toEqual(['Ania']);
-    const all = (await call('list_events', { personId: dima.id, from: '2027-01-01', to: '2027-01-31' })) as CalEvent[];
-    expect(all.map((e) => [e.date, e.attendeeEmails])).toEqual(['2027-01-09', '2027-01-16', '2027-01-23'].map((d) => [d, ['Jegor@example.com', 'babcia@example.com']]));
+    const all = (await call('list_events', { personId: jegor.id, from: '2027-01-01', to: '2027-01-31' })) as CalEvent[];
+    expect(all.map((e) => [e.date, e.attendeeEmails])).toEqual(['2027-01-09', '2027-01-16', '2027-01-23'].map((d) => [d, ['Toma@example.com', 'babcia@example.com']]));
   });
 
-  it('adds an event shared with contacts, and moves an own event to the family calendar for everyone', async () => {
-    const res = await call('add_event', { title: 'Kino', date: '2027-01-15', start: '18:00', end: '20:00', shareWith: ['Jegor'] });
-    expect(res.event.attendeeEmails).toEqual(['Jegor@example.com']);
-    const moved = await call('move_to_family_calendar', { calendarId: res.event.calendarId, eventId: res.event.id });
+  it("adds a kid's event with parents as guests, and moves it to the family calendar for everyone", async () => {
+    const skate = { personId: jegor.id, title: 'Skatepark', date: '2027-01-11', start: '15:30', end: '17:30', repeat: { weekdays: [1], until: '2027-01-18' } };
+    const res = await call('add_event', { ...skate, shareWith: ['Dima', 'Toma'] });
+    expect(res.event.attendeeEmails).toEqual(['Dima@example.com', 'Toma@example.com']);
+    const moved = await call('move_to_family_calendar', { personId: jegor.id, calendarId: res.event.calendarId, eventId: res.event.id });
     expect(moved.skipped).toEqual(['Ania']);
-    expect(moved.event.attendeeEmails).toEqual(['Jegor@example.com', 'Dima@example.com']);
-    expect(await call('list_events', { personId: dima.id, from: '2027-01-15', to: '2027-01-15' })).toEqual([]);
-    const fam = (await call('list_family_events', { from: '2027-01-15', to: '2027-01-15' })) as CalEvent[];
-    expect(fam.map((e) => [e.title, e.attendeeIds?.length])).toEqual([['Kino', 2]]);
+    expect(moved.event.attendeeEmails).toEqual(['Dima@example.com', 'Toma@example.com', 'Jegor@example.com']);
+    expect(await call('list_events', { personId: jegor.id, from: '2027-01-11', to: '2027-01-18' })).toEqual([]);
+    const fam = (await call('list_family_events', { from: '2027-01-11', to: '2027-01-18' })) as CalEvent[];
+    expect(fam.map((e) => [e.date, e.attendeeIds?.length])).toEqual([['2027-01-11', 3], ['2027-01-18', 3]]);
   });
 
   it('refuses to delete a family event through delete_event', async () => {

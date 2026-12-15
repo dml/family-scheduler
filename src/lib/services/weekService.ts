@@ -341,15 +341,16 @@ export class WeekService {
   }
 
   /**
-   * Admin only: moves an event (a whole series when given one occurrence) from the family calendar owner's
-   * own calendar onto the family calendar and invites every family member.
+   * Admin only: moves an event (a whole series when given one occurrence) from a person's own calendar
+   * onto the family calendar and invites every family member.
    */
-  async moveToFamily(actor: User, calendarId: string, eventId: string): Promise<{ event: CalEvent; skipped?: string[] }> {
+  async moveToFamily(actor: User, targetId: string, calendarId: string, eventId: string): Promise<{ event: CalEvent; skipped?: string[] }> {
     assert(isAdmin(actor), FAMILY_ADMIN_ONLY);
+    const target = await this.target(actor, targetId, 'edit');
     const fam = await this.requireFamilyCalendar();
     if (calendarId === fam.calendarId) throw new Error('This event is already on the family calendar');
     const { guests, skipped } = await this.familyGuests();
-    const event = await this.personal.moveEvent(fam.ownerId, calendarId, eventId, fam.calendarId, guests.map((g) => g.email));
+    const event = await this.personal.moveEvent({ userId: target.id, calendarId }, eventId, { userId: fam.ownerId, calendarId: fam.calendarId }, guests.map((g) => g.email));
     return skipped.length ? { event, skipped } : { event };
   }
 

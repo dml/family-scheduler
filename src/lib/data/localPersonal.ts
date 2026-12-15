@@ -174,13 +174,13 @@ export class LocalPersonalData implements PersonalDataSource {
     await this.saveCal(userId, calendarId, events);
     return events.find((e) => e.id === eventId)!;
   }
-  async moveEvent(userId: string, fromCalendarId: string, eventId: string, toCalendarId: string, emails: string[]) {
-    const from = await this.loadCal(userId, fromCalendarId);
-    const uid = from.find((e) => e.id === eventId)?.uid;
+  async moveEvent(from: { userId: string; calendarId: string }, eventId: string, to: { userId: string; calendarId: string }, emails: string[]) {
+    const src = await this.loadCal(from.userId, from.calendarId);
+    const uid = src.find((e) => e.id === eventId)?.uid;
     if (!uid) throw new Error(`Event ${eventId} not found`);
-    const moving = from.filter((e) => e.uid === uid).map((e) => ({ ...e, calendarId: toCalendarId, attendeeEmails: [...new Set([...(e.attendeeEmails ?? []), ...emails])] }));
-    await this.saveCal(userId, fromCalendarId, from.filter((e) => e.uid !== uid));
-    await this.saveCal(userId, toCalendarId, [...(await this.loadCal(userId, toCalendarId)), ...moving]);
+    const moving = src.filter((e) => e.uid === uid).map((e) => ({ ...e, calendarId: to.calendarId, attendeeEmails: [...new Set([...(e.attendeeEmails ?? []), ...emails])] }));
+    await this.saveCal(from.userId, from.calendarId, src.filter((e) => e.uid !== uid));
+    await this.saveCal(to.userId, to.calendarId, [...(await this.loadCal(to.userId, to.calendarId)), ...moving]);
     return moving.find((e) => e.id === eventId)!;
   }
   async writeEvent(userId: string, calendarId: string, e: EventInput, attendeeEmails: string[], eventId?: string) {
